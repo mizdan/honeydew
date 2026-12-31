@@ -1267,6 +1267,46 @@ fn the_arrows_step_through_the_electric_bass_presets() {
     assert_eq!(seen.len(), PRESETS.len());
 }
 
+/// An effect has a bank too: the arrows step through Rustortion's presets.
+#[test]
+fn the_arrows_step_through_the_rustortion_presets() {
+    use honeydew_rustortion::presets::PRESETS;
+    use honeydew_rustortion::settings::SETTINGS;
+    let (mut rig, _) = with_web_files(&[]);
+    let channel = &mut rig.app.song.channels[2];
+    let channel_id = channel.id;
+    let uid = crate::plugins::builtin::named("Rustortion").uid;
+    let id = crate::plugins::add(&mut channel.rack, channel_id, uid, 0).unwrap();
+    rig.app.song_edited(SongEdit::Final, 0);
+    rig.open_rack(2);
+    rig.slide_rack();
+    rig.click_id(preset_button(2, id));
+    picker_row(&mut rig, 1);
+    rig.frame(vec![]);
+    close_picker(&mut rig);
+    let mut seen = Vec::new();
+    for i in 0..PRESETS.len() {
+        if i > 0 {
+            let card = rack_id(2).with(("rack card", id));
+            rig.click_id(card.with("Next preset"));
+            rig.frame(vec![]);
+        }
+        let module = &rig.app.song.channels[2].rack.modules[0];
+        let name = module.file.preset_name.clone();
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (k, (s, v)) in SETTINGS.iter().zip(preset.values().0).enumerate() {
+            let (lo, hi) = s.range;
+            let at = (v - lo) as f32 / (hi - lo) as f32;
+            let got = module.params[1 + k];
+            assert!((got - at).abs() < 1e-4, "{name} {}: {got} {at}", s.id);
+        }
+        seen.push(name);
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), PRESETS.len());
+}
+
 /// `Copy Rack` (row 2 without `Load Drumset`) in `channel`'s open rack.
 fn copy_rack(rig: &mut Rig, channel: usize) {
     rig.click_id(rack_id(channel).with("rack menu button"));

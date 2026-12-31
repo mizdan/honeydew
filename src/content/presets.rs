@@ -20,8 +20,8 @@
 //! DISTORTION page: on, Drive (`#9`) 0 unless the preset drives it, Drive Vol. (`#10`) as makeup, so the bank peaks at
 //! −9 … −11 dBFS like the other basses.
 //!
-//! GMSynth ([`gm_synth`]) and 3x Osc ([`three_osc`]) keep their banks in their own files. So do TopModel
-//! and Electric Bass ([`ported`]), built-in plugins: their presets are their plugins' states, and their makers', not ours.
+//! GMSynth ([`gm_synth`]) and 3x Osc ([`three_osc`]) keep their banks in their own files. So do TopModel,
+//! Electric Bass and Rustortion ([`ported`]), built-in plugins: their presets are their plugins' states, and their makers', not ours.
 
 use std::collections::HashMap;
 use std::iter::once;

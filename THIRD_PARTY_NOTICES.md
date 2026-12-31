@@ -409,6 +409,58 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   synth with its thirteen presets (`src/presets.rs`) and a panel of our own; `src/lib.rs` lists the other differences.
   Its constants are fitted to two CC0 recordings by Karoryfer, which are not included.
 
+## Rustortion (guitar and bass amp)
+
+- Source: Rustortion by OpenSauce (<https://github.com/OpenSauce/rustortion>), commit fcd4f36: the stages in
+  `rustortion-core/src/amp` and nine of `presets`.
+- License: MIT, reproduced below.
+- Modified: rewritten in `crates/rustortion` to run in SIMD lanes and without delay, with oversampling filters, a
+  convolution and a panel of our own; `src/lib.rs` lists the other differences.
+
+```text
+MIT License
+
+Copyright (c) 2025 OpenSauce
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Its speaker cabinets (`crates/rustortion/cabs`) are impulse responses by Jesterdyne, from the pack "Speaker Impulse
+Responses" (<https://freesound.org/people/jesterdyne/packs/6385/>). Modified: the silence ahead of them trimmed, cut to
+50 ms with a fade, scaled, and stored as 16-bit samples.
+
+| File | Source | License |
+|---|---|---|
+| `1x8-tweed` | <https://freesound.org/s/129389/> | CC0 1.0 |
+| `1x12-ac15` | <https://freesound.org/s/129392/> | CC0 1.0 |
+| `2x12-ac30` | <https://freesound.org/s/129396/> | CC0 1.0 |
+| `2x12-black-panel` | <https://freesound.org/s/129395/> | CC0 1.0 |
+| `4x10-tweed` | <https://freesound.org/s/129393/> | CC0 1.0 |
+| `4x12-classic` | <https://freesound.org/s/129398/> | CC0 1.0 |
+| `4x12-vintage` | <https://freesound.org/s/129399/> | CC0 1.0 |
+| `v30-sm57` | <https://freesound.org/s/116737/> | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `v30-sc450` | <https://freesound.org/s/116733/> | CC BY 4.0 |
+| `v30-e606` | <https://freesound.org/s/116731/> | CC BY 4.0 |
+| `celestion-606` | <https://freesound.org/s/99934/> | CC BY 4.0 |
+| `celestion-bd300` | <https://freesound.org/s/99937/> | CC BY 4.0 |
+| `jensen-sm57` | <https://freesound.org/s/116743/> | CC BY 4.0 |
+
 ## nih-plug (the built-in plugins' framework)
 
 - Source: <https://github.com/robbert-vdh/nih-plug>, commit `de421011f41a6d10fc8c7a6084e4f4dee0143683`, the core crate

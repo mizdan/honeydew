@@ -64,6 +64,8 @@ lemon-slicer = { path = "vendor/lemon-studio/lemon-slicer", features = ["linked"
 honeydew-topmodel-plugin = { path = "crates/topmodel-plugin" }
 # Noteahead's Electric Bass, ported and built in the same way.
 honeydew-electric-bass = { path = "crates/electric-bass" }
+# Rustortion, a guitar and bass amp, an effect built in the same way.
+honeydew-rustortion = { path = "crates/rustortion" }
 os-plugkit = { path = "vendor/lemon-studio/os-plugkit", features = ["embed"] }
 os-ui = { path = "vendor/lemon-studio/os-ui" }
 os-theme = { path = "vendor/lemon-studio/os-theme" }
@@ -200,4 +202,8 @@ opt-level = 3
 
 # As the Electric Bass's tests do.
 [profile.dev.package.honeydew-electric-bass]
+opt-level = 3
+
+# And Rustortion's, whose cabinets are 2,400 taps long.
+[profile.dev.package.honeydew-rustortion]
 opt-level = 3

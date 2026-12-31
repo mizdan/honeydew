@@ -117,6 +117,8 @@ Also under SYNTH: Citrus, a six-operator FM synth; Lemon Drum Sampler, with 32 p
 
 **Electric Bass**, under SYNTH too, is the physically modelled five-string bass of [Noteahead](https://github.com/juzzlin/Noteahead) by Jussi Lind, ported to Rust, with its thirteen presets. It plays one note a string: a note that overlaps another within five semitones is hammered on or pulled off, not plucked, unless `Overlapping notes` is set to `Pluck`; notes struck together are a chord. The mod wheel is finger vibrato, and slide notes and pitch bend work.
 
+**Rustortion**, under LEVEL, is the guitar and bass amp of [Rustortion](https://github.com/OpenSauce/rustortion) by OpenSauce: a gate, a compressor, two preamps with six kinds of clipping, a tone stack, a power amp, a three-band saturator, a 16-band equalizer and thirteen recorded speaker cabinets, with nine of its presets. `Order` sets where the compressor and the tone stack go. It plays in mono unless `Channels` is `Stereo`, which costs twice the CPU. More oversampling (`2x` at first) means fewer false tones at high gain and more CPU.
+
 **Where Honeydew looks:**
 
 - **Linux:** `~/.vst3`, `~/.vst` and `~/.clap`, the same folders under `/usr/lib` and `/usr/local/lib`, and `VST_PATH` / `CLAP_PATH`.
@@ -272,6 +274,7 @@ Honeydew is an independent project, not affiliated with or endorsed by Image-Lin
 - **Plugin hosting, FLP support, Lemon Reverb, Lemon Limiter, Lemon Trio, Lemon Sampler, Lemon Parametric EQ, Citrus, Lemon Drum Sampler and Lemon Slicer:** from Lemon Studio by ItsAlphaNeon; see [Code from Lemon Studio](#code-from-lemon-studio) below.
 - **TopModel:** by mtyas, GPL-3.0-only (<https://github.com/mtyas/TopModel>), ported to Rust.
 - **Electric Bass:** from Noteahead by Jussi Lind, GPL-3.0-or-later (<https://github.com/juzzlin/Noteahead>), ported to Rust.
+- **Rustortion:** by OpenSauce, MIT (<https://github.com/OpenSauce/rustortion>), with speaker cabinets by [Jesterdyne](https://freesound.org/people/jesterdyne/packs/6385/), CC0 and CC BY 4.0.
 - **Lemon Studio's small effects, Lemon Delay, Lemon Vocoder, Press and Pulp Filter:** from Lemon Studio by ItsAlphaNeon too.
 - **Font:** Open Sans SemiCondensed SemiBold, SIL Open Font License 1.1 ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)).
 - **Icon:** a derivative of "Melon" by afitrose, licensed as Free for commercial use WITH ATTRIBUTION.

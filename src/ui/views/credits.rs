@@ -38,6 +38,9 @@ const TOPMODEL: &str = "TopModel: a physical modelling synth by mtyas (GPL-3.0-o
 /// The built-in synth Electric Bass's credit (`crates/electric-bass`).
 const ELECTRIC_BASS: &str = "Electric Bass: from Noteahead by Jussi Lind (GPL-3.0-or-later), ported to Rust, \
                              https://github.com/juzzlin/Noteahead";
+/// The built-in effect Rustortion's credit (`crates/rustortion`).
+const RUSTORTION: &str = "Rustortion: a guitar and bass amp by OpenSauce (MIT), with cabinets by Jesterdyne (CC0, \
+                          CC BY 4.0), https://github.com/OpenSauce/rustortion";
 /// The repo's notices for the third-party code the app includes.
 const THIRD_PARTY: &str = "Third-party software notices: THIRD_PARTY_NOTICES.md";
 /// The bundled sounds' section, and its only line without a bundle.
@@ -88,6 +91,7 @@ fn lines(bundle: Option<&Bundle>, loading: &mut bool) -> Vec<String> {
         &effects(),
         TOPMODEL,
         ELECTRIC_BASS,
+        RUSTORTION,
         THIRD_PARTY,
         "",
         SOUNDS,
@@ -235,6 +239,7 @@ mod tests {
             LOGO,
             TOPMODEL,
             ELECTRIC_BASS,
+            RUSTORTION,
             "License MIT:",
             "MuseScore_General by S. Christian Collins",
             "Full notice in CREDITS.txt",

@@ -2357,14 +2357,14 @@ fn controller_links_do_not_allocate() {
     assert_eq!(events, 0, "allocator calls on the audio thread");
 }
 
-/// The built-in Lemon effects (0.4.9: Lemon Small FX's ten, Lemon Delay and Lemon Vocoder keyed by a sidechain) under a
+/// The built-in Lemon effects (0.4.9: Lemon Small FX's ten, Lemon Delay and Lemon Vocoder keyed by a sidechain) and Rustortion under a
 /// MiniSynth: notes, seek, stop and play, finite. Left out, as upstream's sound allocates (`os_engine::effects`): Press's
 /// peak detector grows its queue up to its window while it plays (`maximus`), Pulp Filter's reset (every stop) makes its
 /// half-bands again (`love_philter`), Lemon Parametric EQ's reset its preroll's buffers (`eq`).
 #[test]
 fn the_built_in_lemon_effects_render_keyed_and_with_the_transport_without_allocating() {
     use honeydew::plugins::{self, builtin};
-    const EFFECTS: [&str; 12] = [
+    const EFFECTS: [&str; 13] = [
         "Lemon Soft Clipper",
         "Lemon Fast Distortion",
         "Lemon Balance",
@@ -2377,6 +2377,7 @@ fn the_built_in_lemon_effects_render_keyed_and_with_the_transport_without_alloca
         "Lemon Phaser",
         "Lemon Delay",
         "Lemon Vocoder",
+        "Rustortion",
     ];
     let mut song = song();
     song.add_channel(ChannelKind::Synth(SynthKind::MiniSynth));

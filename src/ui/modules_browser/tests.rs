@@ -44,6 +44,7 @@ const SPEC: &[(&str, &[&str])] = &[
             "Limiter",
             "Lemon Limiter",
             "Multiband Compressor",
+            "Rustortion",
             "Waveshaper",
         ],
     ),
@@ -986,6 +987,7 @@ fn top_level_lists_the_actions_then_the_instruments_then_the_effects_each_by_typ
             "Lemon Vocoder",
             "Press",
             "Pulp Filter",
+            "Rustortion",
             "Tesla",
         ]
     );

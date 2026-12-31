@@ -1,5 +1,5 @@
 //! Our own factory content: drum kits, presets, Slicer loops, 3x Osc shapes, chord sets, song templates and the demo
-//! song. Every item is made in code here and is ours, but for TopModel's and Electric Bass's
+//! song. Every item is made in code here and is ours, but for TopModel's, Electric Bass's and Rustortion's
 //! presets (`presets/ported.rs`), which are their makers'; nothing is read from disk and no binary file is in the repo.
 //!
 //! - **The library.** [`Factory`] is a read-only [`SongLibrary`] under the virtual root [`ROOT`], `<built-in>`: `<` and

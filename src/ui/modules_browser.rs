@@ -133,7 +133,7 @@ impl Row {
 
 /// The Modules sections: [`SECTIONS`], then Lemon Studio's built-in plugins ([`crate::plugins::builtin`]), on every
 /// platform, in their own, LEMON STUDIO (#86): the instruments, then the effects, each by name. A built-in synth of
-/// another maker (TopModel, Electric Bass) is among the synths.
+/// another maker (TopModel, Electric Bass) is among the synths, an effect of one (Rustortion, an amp) with Distortion.
 fn sections() -> Vec<(Option<&'static str>, Vec<Entry>)> {
     let entry = |plugin: &crate::plugins::builtin::Builtin| PluginEntry {
         uid: plugin.uid,
@@ -151,9 +151,16 @@ fn sections() -> Vec<(Option<&'static str>, Vec<Entry>)> {
     (SECTIONS.iter())
         .map(|&(header, entries)| {
             let mut entries = entries.to_vec();
-            if header == Some("SYNTH") {
-                entries.extend(others.iter().map(|&plugin| Entry::Plugin(entry(plugin))));
-                entries.sort_by(|a, b| natural(a.name(), b.name()));
+            let instruments = match header {
+                Some("SYNTH") => Some(true),
+                Some("LEVEL") => Some(false),
+                _ => None,
+            };
+            // Each at its place by name; the others stay where the table has them.
+            for plugin in (others.iter()).filter(|p| Some(p.instrument()) == instruments) {
+                let before = |e: &Entry| natural(e.name(), plugin.name).is_lt();
+                let at = entries.iter().rposition(before).map_or(0, |i| i + 1);
+                entries.insert(at, Entry::Plugin(entry(plugin)));
             }
             (header, entries)
         })

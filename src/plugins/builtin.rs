@@ -6,7 +6,8 @@
 //!
 //! Adding one is its crate in [`lemon_plugins!`]'s list and its dependency line in Cargo.toml
 //! (features `linked` and `embed`). TopModel (`crates/topmodel-plugin`) and Electric Bass (`crates/electric-bass`)
-//! are Honeydew's ports of other makers' synths, not Lemon Studio's ([`Builtin::lemon`]), but are built in the same way. Everything else is read from the plugin, once: at the first use its name, CLAP id
+//! are Honeydew's ports of other makers' synths and Rustortion (`crates/rustortion`) of another's effect, not Lemon
+//! Studio's ([`Builtin::lemon`]), but are built in the same way. Everything else is read from the plugin, once: at the first use its name, CLAP id
 //! and kind from its CLAP descriptor (no instance), which the picker lists in its LEMON STUDIO section
 //! (`crate::ui::modules_browser`); its editor size from CLAP's `gui.get_size` only when a card of it first shows
 //! ([`Builtin::size`]). Only its VST3 copy's class id is not there ([`VST3_CLASSES`]).
@@ -56,6 +57,7 @@ const ENTRIES: &[*const c_void] = &lemon_plugins![
     pulp_filter,
     honeydew_topmodel_plugin,
     honeydew_electric_bass,
+    honeydew_rustortion,
 ];
 
 /// Each one's VST3 copy's class id, by CLAP id: upstream's `Vst3Plugin::VST3_CLASS_ID` (`plugins/*/src/lib.rs`), which
@@ -307,7 +309,7 @@ mod tests {
         );
         // 0.4.9's effects: Lemon Small FX's ten, one plugin each, Lemon Delay, Lemon Vocoder, Press and Pulp Filter, each
         // with its VST3 copy's class id and its editor's size; only Lemon Vocoder has a sidechain input.
-        let last = got.len() - 2;
+        let last = got.len() - 3;
         assert_eq!(
             got[last],
             (
@@ -330,6 +332,15 @@ mod tests {
                     honeydew_electric_bass::panel::W,
                     honeydew_electric_bass::panel::H
                 )
+            )
+        );
+        assert_eq!(
+            got[last + 2],
+            (
+                "Rustortion",
+                "clap:dev.daijro.honeydew.rustortion",
+                None,
+                (honeydew_rustortion::panel::W, honeydew_rustortion::panel::H)
             )
         );
         let added: Vec<_> = (got[9..last].iter())
