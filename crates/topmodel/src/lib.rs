@@ -7,8 +7,11 @@
 //!
 //! Not ported: MPE, the audio input that drives the strings, recorded bodies, the chorus and the reverb.
 //!
-//! What differs from the C++, none of it audible:
+//! What differs from the C++, none of it meant to be heard:
 //! - The modes run in lanes ([`bank`]), so their sums round differently.
+//! - What a mode bank only has to know now and then (its swing, broken modes) is measured every 8 samples, and modes that
+//!   fell below −100 dB rest until a force moves them again.
+//! - The pickups' tanh and the bow's sines are fast approximations.
 //! - No flush-to-zero mode is assumed: decaying states are flushed to 0 before they turn subnormal.
 //! - A silent engine rests ([`Engine::process`]).
 
@@ -205,10 +208,62 @@ fn flush(x: f32) -> f32 {
     if x.abs() < 1e-18 { 0.0 } else { x }
 }
 
+/// a · b + c, fused where that is one instruction (elsewhere it is a slow library call).
+#[inline(always)]
+fn mul_add(a: f32, b: f32, c: f32) -> f32 {
+    if cfg!(any(target_arch = "aarch64", target_feature = "fma")) {
+        a.mul_add(b, c)
+    } else {
+        a * b + c
+    }
+}
+
+/// tanh to about 1e-4, much faster than the library's.
+#[inline(always)]
+fn tanh(x: f32) -> f32 {
+    let x = x.clamp(-4.9, 4.9);
+    let z = x * x;
+    let over = 135_135.0 + z * (17_325.0 + z * (378.0 + z));
+    let under = 135_135.0 + z * (62_370.0 + z * (3150.0 + z * 28.0));
+    x * over / under
+}
+
+/// sin for 0..=2π to about 5e-6, much faster than the library's.
+#[inline(always)]
+fn sin(x: f32) -> f32 {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let x = PI - x;
+    let x = if x > FRAC_PI_2 {
+        PI - x
+    } else if x < -FRAC_PI_2 {
+        -PI - x
+    } else {
+        x
+    };
+    let z = x * x;
+    let tail = 8.333_333e-3 + z * (-1.984_127e-4 + z * 2.755_732e-6);
+    x + x * z * (-1.666_666_7e-1 + z * tail)
+}
+
 /// One step of xorshift32, and its low 24 bits as 0..1.
 fn xorshift(seed: &mut u32) -> f32 {
     *seed ^= *seed << 13;
     *seed ^= *seed >> 17;
     *seed ^= *seed << 5;
     (*seed & 0x00ff_ffff) as f32 / 16_777_216.0
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_fast_functions_match_the_library_ones() {
+        for i in 0..=100_000 {
+            let at = i as f32 / 100_000.0;
+            let turn = at * std::f32::consts::TAU;
+            assert!((super::sin(turn) - turn.sin()).abs() < 5e-6, "sin {turn}");
+            for x in [at * 20.0, at * -20.0] {
+                assert!((super::tanh(x) - x.tanh()).abs() < 2e-4, "tanh {x}");
+            }
+        }
+    }
 }

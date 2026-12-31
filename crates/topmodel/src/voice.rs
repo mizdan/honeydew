@@ -292,7 +292,7 @@ impl Voice {
             self.wander();
         }
         let force = self.exciter.process(self.contact);
-        let out = self.resonator.process(force, bridge);
+        let out = self.resonator.process(force, bridge, self.releasing);
         self.contact = out.contact;
         let mut sound = (self.pickup).process(out.pickup + KNOCK * self.exciter.knock());
 

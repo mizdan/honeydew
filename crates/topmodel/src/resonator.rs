@@ -56,6 +56,8 @@ pub struct ResonatorModel {
     energy: f32,
     /// The widest mode's squared swing.
     widest: f32,
+    /// A force acted since the last survey.
+    driven: bool,
     bend_target: f32,
     bend: f32,
     stretch: f32,
@@ -78,6 +80,14 @@ pub struct ResonatorModel {
 
 /// Paper touches the string for this long after a swing, s.
 const RATTLE_S: f64 = 0.05;
+/// The swing is measured every so many samples, each time right before the stretch may read it.
+const SURVEY: u32 = 8;
+/// Below this squared swing a released note's is measured every sample: the end of the note hangs on a dip as short as
+/// that, and a chord's level on how many notes sound.
+const NEARLY_STILL: f32 = 1e-5;
+/// What comes through the bridge below this wakes no mode. Far below hearing, as a mode in tune with it adds it up over
+/// thousands of samples.
+const FAINT: f32 = 1e-6;
 /// The morph's time constant, s.
 const MORPH_S: f64 = 0.025;
 /// A bow feeds the string freely up to this squared swing, and not at all from the widest.
@@ -107,6 +117,7 @@ impl ResonatorModel {
             counter: 0,
             energy: 0.0,
             widest: 0.0,
+            driven: false,
             bend_target: 1.0,
             bend: 1.0,
             stretch: 1.0,
@@ -249,7 +260,8 @@ impl ResonatorModel {
     }
 
     /// The next sample: `force` at the contact point, `bridge` from the other strings.
-    pub fn process(&mut self, mut force: f32, mut bridge: f32) -> Output {
+    /// `released`: the key is up, and the note ends once [`Self::energy`] dips low enough.
+    pub fn process(&mut self, mut force: f32, mut bridge: f32, released: bool) -> Output {
         self.counter = self.counter.wrapping_add(1);
         let (tick16, tick32) = (self.counter & 15 == 0, self.counter & 31 == 0);
         let mut retune = false;
@@ -276,17 +288,14 @@ impl ResonatorModel {
                 retune = true;
             }
         }
-        if tick32 {
-            self.bank.flush();
-            if self.can_morph && self.morph != self.morph_target {
-                let step = 1.0 - (-32.0 / (MORPH_S * self.fs)).exp();
-                self.morph += step as f32 * (self.morph_target - self.morph);
-                if (self.morph - self.morph_target).abs() < 0.0005 {
-                    self.morph = self.morph_target;
-                }
-                self.apply_morph();
-                retune = false;
+        if tick32 && self.can_morph && self.morph != self.morph_target {
+            let step = 1.0 - (-32.0 / (MORPH_S * self.fs)).exp();
+            self.morph += step as f32 * (self.morph_target - self.morph);
+            if (self.morph - self.morph_target).abs() < 0.0005 {
+                self.morph = self.morph_target;
             }
+            self.apply_morph();
+            retune = false;
         }
         if retune {
             self.tune();
@@ -300,9 +309,18 @@ impl ResonatorModel {
         }
         force += self.knock_back;
 
+        if force != 0.0 || bridge.abs() > FAINT {
+            if !self.driven {
+                self.bank.wake();
+            }
+            self.driven = true;
+        }
         let out = self.bank.step(force, bridge, 0.50 + 0.50 * self.note.bloom);
-        self.energy = out.energy;
-        self.widest = out.widest;
+        let ending = released && self.widest < NEARLY_STILL;
+        if ending || self.counter % SURVEY == SURVEY - 1 {
+            let survey = self.bank.survey(std::mem::take(&mut self.driven));
+            (self.energy, self.widest) = (survey.energy, survey.widest);
+        }
         let mut pickup = out.pickup * self.level;
         if self.extras.amount > 0.0 {
             match self.extras.object {

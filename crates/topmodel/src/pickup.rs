@@ -2,7 +2,7 @@
 
 use std::f32::consts::PI;
 
-use crate::{Pickup, flush};
+use crate::{Pickup, flush, tanh};
 
 /// A second-order filter, transposed direct form II.
 #[derive(Clone, Copy, Default)]
@@ -147,14 +147,14 @@ impl PickupModel {
             Pickup::Electrostatic => {
                 let x = signal * (1.0 + 2.2 * drive);
                 let gap = (1.0 - 0.42 * drive * x).max(0.18);
-                ((x / gap) * 0.85).tanh()
+                tanh((x / gap) * 0.85)
             }
             Pickup::DualCoil => {
                 let x = signal * (1.0 + 3.0 * drive);
-                (x + 0.25 * drive * x * x.abs()).tanh()
+                tanh(x + 0.25 * drive * x * x.abs())
             }
-            Pickup::Piezo => (signal * (1.0 + drive * 0.8)).tanh(),
-            Pickup::Microphone => (signal * (1.0 + drive * 0.5)).tanh(),
+            Pickup::Piezo => tanh(signal * (1.0 + drive * 0.8)),
+            Pickup::Microphone => tanh(signal * (1.0 + drive * 0.5)),
         };
         let filtered = self.filter.process(shaped);
         match &mut self.second {

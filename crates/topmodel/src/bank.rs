@@ -4,12 +4,14 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use crate::{MAX_MODES, flush};
+use crate::{MAX_MODES, flush, mul_add};
 
 const LANES: usize = 8;
 const BLOCKS: usize = MAX_MODES / LANES;
 /// Only a broken input swings a mode this far: the resonator stops pushing long before.
 const BROKEN: f32 = 40.0;
+/// Below this squared swing (−100 dB) a mode is silent.
+const REST: f32 = 1e-10;
 
 type Lanes = [f32; LANES];
 
@@ -34,21 +36,27 @@ struct Block {
     y: Lanes,
     x2: Lanes,
     y2: Lanes,
-    // Rotation and decay per sample.
+    // Rotation and decay per sample, in one.
     cos: Lanes,
     sin: Lanes,
     cos2: Lanes,
     sin2: Lanes,
     r: Lanes,
     r2: Lanes,
+    /// The velocity at the contact point per swing.
+    speed: Lanes,
+    speed2: Lanes,
     // Coupling.
     exc: Lanes,
+    push: Lanes,
     pickup: Lanes,
     gain: Lanes,
     /// 1 for an active mode, else 0.
     on: Lanes,
     freq: Lanes,
     freq2: Lanes,
+    /// All its modes are still, and stay so until [`Bank::wake`].
+    rests: bool,
 }
 
 /// What one sample of the bank gives.
@@ -57,6 +65,11 @@ pub struct Output {
     pub pickup: f32,
     /// The velocity at the contact point.
     pub contact: f32,
+}
+
+/// How far the modes swing.
+#[derive(Clone, Copy, Default)]
+pub struct Survey {
     /// Σ |x| over both polarizations.
     pub energy: f32,
     /// The widest mode's squared swing.
@@ -121,6 +134,7 @@ impl Bank {
                 b.exc[j] = m.exc * on;
                 b.pickup[j] = m.pickup * on;
                 b.gain[j] = m.gain * on;
+                b.push[j] = b.exc[j] * b.gain[j];
                 if m.active {
                     self.used = i + 1;
                 }
@@ -136,20 +150,49 @@ impl Bank {
                 let (f, f2) = (b.freq[j] * ratio, b.freq2[j] * ratio);
                 let w = if f < highest { f } else { highest } * step;
                 let w2 = if f2 < highest { f2 } else { highest } * step;
-                (b.cos[j], b.sin[j]) = cos_sin(w);
-                (b.cos2[j], b.sin2[j]) = cos_sin(w2);
+                let ((cos, sin), (cos2, sin2)) = (cos_sin(w), cos_sin(w2));
+                (b.cos[j], b.sin[j]) = (b.r[j] * cos, b.r[j] * sin);
+                (b.cos2[j], b.sin2[j]) = (b.r2[j] * cos2, b.r2[j] * sin2);
+                (b.speed[j], b.speed2[j]) = (sin * b.exc[j], 0.5 * sin2 * b.exc[j]);
             }
         }
     }
 
-    /// Ends decays that ran out ([`flush`]).
-    pub fn flush(&mut self) {
+    /// Every block takes part again: call it when a force sets in.
+    pub fn wake(&mut self) {
+        self.blocks.iter_mut().for_each(|b| b.rests = false);
+    }
+
+    /// What [`Self::step`] leaves out, as it needn't be known every sample: measures the swing, mends broken modes, ends
+    /// decays that ran out ([`flush`]), and unless the bank is `driven`, rests the blocks that fell silent.
+    pub fn survey(&mut self, driven: bool) -> Survey {
+        let mut energy = [0.0; LANES];
+        let mut widest = [0.0f32; LANES];
         for b in &mut self.blocks[..self.used] {
-            for state in [&mut b.x, &mut b.y, &mut b.x2, &mut b.y2] {
-                for v in state {
-                    *v = flush(*v);
-                }
+            if b.rests {
+                continue;
             }
+            let mut most = [0.0f32; LANES];
+            for j in 0..LANES {
+                let whole = b.x[j].abs() + b.x2[j].abs() < BROKEN;
+                let mend = |v: f32| if whole { flush(v) } else { 0.0 };
+                let (x, y, x2, y2) = (mend(b.x[j]), mend(b.y[j]), mend(b.x2[j]), mend(b.y2[j]));
+                (b.x[j], b.y[j], b.x2[j], b.y2[j]) = (x, y, x2, y2);
+                energy[j] += (x.abs() + x2.abs()) * b.on[j];
+                let (swing, swing2) = (x * x + y * y, x2 * x2 + y2 * y2);
+                most[j] = if swing > swing2 { swing } else { swing2 };
+                let swing = most[j] * b.on[j];
+                widest[j] = if swing > widest[j] { swing } else { widest[j] };
+            }
+            if !driven && most.iter().all(|&swing| swing < REST) {
+                b.rests = true;
+                (b.x, b.y) = Default::default();
+                (b.x2, b.y2) = Default::default();
+            }
+        }
+        Survey {
+            energy: energy.iter().sum(),
+            widest: widest.iter().fold(0.0, |a, &b| a.max(b)),
         }
     }
 
@@ -160,37 +203,25 @@ impl Bank {
         let bridge = bridge * 0.70;
         let mut pickup = [0.0; LANES];
         let mut contact = [0.0; LANES];
-        let mut energy = [0.0; LANES];
-        let mut widest = [0.0f32; LANES];
         for b in &mut self.blocks[..self.used] {
+            if b.rests {
+                continue;
+            }
             for j in 0..LANES {
-                let driven = (force * b.exc[j] + bridge) * b.gain[j];
-                let x = b.r[j] * (b.cos[j] * b.x[j] - b.sin[j] * b.y[j]) + driven;
-                let y = b.r[j] * (b.sin[j] * b.x[j] + b.cos[j] * b.y[j]);
-                let x2 = b.r2[j] * (b.cos2[j] * b.x2[j] - b.sin2[j] * b.y2[j]) + driven * twin;
-                let y2 = b.r2[j] * (b.sin2[j] * b.x2[j] + b.cos2[j] * b.y2[j]);
-                let whole = x.abs() + x2.abs() < BROKEN;
-                let x = if whole { x } else { 0.0 };
-                let y = if whole { y } else { 0.0 };
-                let x2 = if whole { x2 } else { 0.0 };
-                let y2 = if whole { y2 } else { 0.0 };
-                b.x[j] = x;
-                b.y[j] = y;
-                b.x2[j] = x2;
-                b.y2[j] = y2;
-                pickup[j] += (x + twin * x2) * b.pickup[j];
-                contact[j] += (y * b.sin[j] + 0.5 * y2 * b.sin2[j]) * b.exc[j];
-                energy[j] += (x.abs() + x2.abs()) * b.on[j];
-                let (swing, swing2) = (x * x + y * y, x2 * x2 + y2 * y2);
-                let swing = if swing > swing2 { swing } else { swing2 } * b.on[j];
-                widest[j] = if swing > widest[j] { swing } else { widest[j] };
+                let driven = mul_add(force, b.push[j], bridge * b.gain[j]);
+                let (x, y, x2, y2) = (b.x[j], b.y[j], b.x2[j], b.y2[j]);
+                b.x[j] = mul_add(b.cos[j], x, mul_add(-b.sin[j], y, driven));
+                b.y[j] = mul_add(b.sin[j], x, b.cos[j] * y);
+                b.x2[j] = mul_add(b.cos2[j], x2, mul_add(-b.sin2[j], y2, driven * twin));
+                b.y2[j] = mul_add(b.sin2[j], x2, b.cos2[j] * y2);
+                pickup[j] = mul_add(mul_add(twin, b.x2[j], b.x[j]), b.pickup[j], pickup[j]);
+                let second = mul_add(b.y2[j], b.speed2[j], contact[j]);
+                contact[j] = mul_add(b.y[j], b.speed[j], second);
             }
         }
         Output {
             pickup: pickup.iter().sum(),
             contact: contact.iter().sum(),
-            energy: energy.iter().sum(),
-            widest: widest.iter().fold(0.0, |a, &b| a.max(b)),
         }
     }
 }
@@ -245,6 +276,33 @@ mod tests {
             active: i == 40,
             ..mode
         });
-        assert_eq!(bank.step(1.0, 1.0, 0.6).energy, 0.0);
+        bank.step(1.0, 1.0, 0.6);
+        assert_eq!(bank.survey(true).energy, 0.0);
+    }
+
+    #[test]
+    fn a_silent_block_rests_until_it_is_woken() {
+        let mut bank = Bank::default();
+        bank.load(|_| Constants {
+            active: true,
+            freq: 440.0,
+            freq2: 441.0,
+            r: 0.99,
+            r2: 0.99,
+            exc: 1.0,
+            pickup: 1.0,
+            gain: 0.05,
+        });
+        bank.tune(1.0, 20_000.0, 48_000.0);
+        bank.step(1.0, 0.0, 0.6);
+        assert!(bank.survey(false).energy > 0.0);
+        for _ in 0..3000 {
+            bank.step(0.0, 0.0, 0.6);
+        }
+        assert!(bank.survey(false).widest < REST);
+        assert!(bank.blocks.iter().all(|b| b.rests));
+        assert_eq!(bank.step(1.0, 0.0, 0.6).pickup, 0.0);
+        bank.wake();
+        assert!(bank.step(1.0, 0.0, 0.6).pickup > 0.0);
     }
 }

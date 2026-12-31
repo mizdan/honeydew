@@ -3,7 +3,7 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::f64;
 
-use crate::{Exciter, NoteSettings};
+use crate::{Exciter, NoteSettings, sin};
 
 #[derive(Clone, Copy, PartialEq)]
 enum BowStage {
@@ -310,7 +310,7 @@ impl ExciterModel {
                 return 0.0;
             }
         }
-        let env = 0.35 + 0.65 * (FRAC_PI_2 * self.bow_env).sin();
+        let env = 0.35 + 0.65 * sin(FRAC_PI_2 * self.bow_env);
 
         // The player's vibrato, 5.2 Hz, sets in after 150 ms.
         self.bow_age += 1;
@@ -320,7 +320,7 @@ impl ExciterModel {
         if self.vibrato_phase >= TAU {
             self.vibrato_phase -= TAU;
         }
-        let vibrato = 1.0 + 0.08 * self.vibrato_phase.sin() * onset;
+        let vibrato = 1.0 + 0.08 * sin(self.vibrato_phase) * onset;
 
         let period = (self.bow_period / self.bend).max(2.0);
         self.bow_phase += 1.0;
@@ -347,7 +347,7 @@ impl ExciterModel {
         if self.thermal_phase > TAU {
             self.thermal_phase -= TAU;
         }
-        let warmth = 1.0 + 0.035 * self.grit * self.thermal_phase.sin();
+        let warmth = 1.0 + 0.035 * self.grit * sin(self.thermal_phase);
         let noise = self.random() * 2.0 - 1.0;
         let raw = normal * friction * corner * warmth + self.grit * 0.12 * normal * noise * env;
 
