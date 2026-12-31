@@ -142,6 +142,8 @@ pub(crate) fn user_media(song: &Song) -> Vec<String> {
             }) => Some(relative),
             _ => None,
         })
+        // A frozen track's render stays here: the others play the track itself.
+        .filter(|relative| !relative.starts_with(crate::freeze::FROZEN_FOLDER))
         .collect();
     ids.sort();
     ids.dedup();

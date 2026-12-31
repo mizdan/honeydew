@@ -822,3 +822,136 @@ fn an_export_does_not_wrap_at_the_song_end() {
     engine.render(&mut vec![0.0; frames(6.0) * 2], 2);
     assert_eq!(engine.transport_tick(), 6 * u64::from(PPQ));
 }
+
+// ---- Freeze Track (`crate::freeze`) ----
+
+/// Freezes channel `channel` of `song`, its render put in `samples`, as the app does.
+fn freeze(song: &mut Song, samples: &mut SampleCache, channel: usize, rate: u32) {
+    let render = Render::frozen(song, samples, channel, rate).unwrap();
+    let audio = collect(render.finish().unwrap());
+    let print = crate::freeze::print(song, channel).unwrap();
+    let frozen = crate::song::Frozen {
+        path: format!("Frozen Tracks/{channel} {print:016x}.wav"),
+        frames: audio[0].len() as u32,
+        rate,
+        print,
+    };
+    let wav = honeydew_audio::wav_writer::float32_wav(rate, &[&audio[0], &audio[1]]);
+    let data = honeydew_audio::sample::decode(&wav).unwrap();
+    samples.put(frozen.key(), Some(std::sync::Arc::new(data)));
+    song.channels[channel].file.frozen = Some(frozen);
+}
+
+/// The loudest sample of `a` − `b`, the shorter one silent past its end.
+fn difference(a: &[Vec<f32>; 2], b: &[Vec<f32>; 2]) -> f32 {
+    let at = |x: &Vec<f32>, i: usize| x.get(i).copied().unwrap_or(0.0);
+    (a.iter().zip(b))
+        .flat_map(|(a, b)| (0..a.len().max(b.len())).map(move |i| (at(a, i) - at(b, i)).abs()))
+        .fold(0.0, f32::max)
+}
+
+const FREEZE_SPEC: RenderSpec = RenderSpec {
+    range: RenderRange::Full,
+    remainder: Remainder::Cut,
+    normalize: false,
+    high_quality: true,
+    rate: 44_100,
+    solo: None,
+    master_effects: true,
+};
+
+/// Every template (synths, drums, effects, sends, strip automation): with each track that can freeze frozen, the mix is
+/// the one its instruments play, and none of them runs.
+#[test]
+fn a_song_with_its_tracks_frozen_sounds_the_same() {
+    std::thread::scope(|scope| {
+        for (name, song, mut samples) in templates() {
+            scope.spawn(move || {
+                let live = raw(&song, &samples, FREEZE_SPEC);
+                let mut cold = song.clone();
+                let can: Vec<_> = (1..song.channels.len())
+                    .filter(|&c| crate::freeze::refusal(&song, c).is_none())
+                    .filter(|&c| song.channels[c].lanes.iter().any(|l| !l.clips.is_empty()))
+                    .collect();
+                // The recording template is empty.
+                if can.is_empty() {
+                    return assert!(name.contains("Recording"), "{name}");
+                }
+                for &c in &can {
+                    freeze(&mut cold, &mut samples, c, FREEZE_SPEC.rate);
+                }
+                let view = crate::freeze::view(&cold, &samples);
+                for &c in &can {
+                    assert!(view.channels[c].rack.modules.is_empty(), "{name} {c}");
+                    assert_eq!(view.channels[c].lanes[0].kind, crate::song::LaneKind::Audio);
+                }
+                let (diff, loud) = (
+                    difference(&live, &raw(&cold, &samples, FREEZE_SPEC)),
+                    peak(&live),
+                );
+                println!("{name}: {} frozen, off by {diff} of {loud}", can.len());
+                assert!(
+                    loud > 0.05 && diff < 1e-3 * loud,
+                    "{name}: {diff} of {loud}"
+                );
+            });
+        }
+    });
+}
+
+#[test]
+fn a_render_plays_from_the_middle_and_on_at_another_rate() {
+    let (_, song, mut samples) = templates().swap_remove(0);
+    let channel = (1..song.channels.len())
+        .find(|&c| {
+            crate::freeze::refusal(&song, c).is_none()
+                && song.channels[c].lanes.iter().any(|l| !l.clips.is_empty())
+        })
+        .unwrap();
+    let mut cold = song.clone();
+    // The render alone: no master effects, whose tails a seek leaves out.
+    cold.channels[0].rack.modules.clear();
+    freeze(&mut cold, &mut samples, channel, 44_100);
+    let whole = raw(
+        &cold,
+        &samples,
+        RenderSpec {
+            solo: Some(channel),
+            ..FREEZE_SPEC
+        },
+    );
+    // Sought to beat 4: the render from there on.
+    let mut only = cold.clone();
+    only.channels[channel].params.0[3] = 1.0;
+    let mut engine = engine(&only, &samples, 44_100, f64::from(4 * PPQ)).unwrap();
+    let mut out = vec![0.0; 2 * 8_192];
+    engine.render(&mut out, 2);
+    let at = (4.0 * 60.0 / song.tempo_bpm * 44_100.0) as usize;
+    // Past the voice's start.
+    let error = |by: isize| {
+        let heard = |i: usize| whole[0][(at + i).checked_add_signed(by).unwrap()];
+        (4_096..8_192)
+            .map(|i| (out[2 * i] - heard(i)).abs())
+            .fold(0.0, f32::max)
+    };
+    // A beat is a whole frame for no tempo here: a frame off at most.
+    let best = (-2..=2).map(|by| (by, error(by)));
+    let (by, error) = best.min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    println!("sought: {by} frames, off by {error} of {}", peak(&whole));
+    assert!(by.abs() <= 1 && error < 0.02 * peak(&whole), "{by} {error}");
+    // At another rate the render still plays at its own speed.
+    let at_48 = raw(
+        &cold,
+        &samples,
+        RenderSpec {
+            solo: Some(channel),
+            rate: 48_000,
+            ..FREEZE_SPEC
+        },
+    );
+    let secs = |a: &[Vec<f32>; 2], rate: f64| a[0].len() as f64 / rate;
+    assert!((secs(&at_48, 48_000.0) - secs(&whole, 44_100.0)).abs() < 0.01);
+    let level = |a: &[Vec<f32>; 2]| (energy(a) / a[0].len() as f32).sqrt();
+    assert!((level(&at_48) / level(&whole) - 1.0).abs() < 0.02);
+    assert!(energy(&whole) > 0.0);
+}

@@ -42,6 +42,8 @@ pub enum TrackOp {
     /// `Collapse all` / `Expand all` (Honeydew's own, #100): every track of the song collapsed or expanded.
     CollapseAll,
     ExpandAll,
+    /// `Freeze Track`, `Unfreeze Track` or `Freeze Again` (Honeydew's own, [`crate::freeze`]).
+    Freeze,
 }
 
 /// The menu for track `lane` of channel `channel`. The primary track is the channel's lane 0.
@@ -56,7 +58,8 @@ pub enum TrackOp {
 ///   `Import MIDI Tracks`, `Save as MIDI`, `Burn Notes to Track`, `Add Track`; audio `Add Track`, `Sync All Samples`; drums `Load Drumset`,
 ///   `Save Drumset`, `Add StepSeq Track`, `Add Notes Track`, `Save as MIDI`. `Sync All Samples` is disabled (see
 ///   [`TrackOp`]). Notes and drums then have `Add MIDI CC track…` (issue #19); all three end with
-///   `Add Pitch Bend track` (issue #59).
+///   `Add Pitch Bend track` (issue #59), then `Freeze Track`: `Unfreeze Track` while the channel plays its render,
+///   `Freeze Again` once an edit made it out of date.
 ///
 /// Empty when there is no such track.
 pub fn track_menu(song: &Song, channel: usize, lane: usize) -> Vec<PopupItem<TrackOp>> {
@@ -135,8 +138,17 @@ pub fn track_menu(song: &Song, channel: usize, lane: usize) -> Vec<PopupItem<Tra
                 ..PopupItem::new(op, col, row, label)
             })
     };
+    let freeze = match ch.file.frozen {
+        None => "Freeze Track",
+        Some(_) if crate::freeze::valid(song, channel) => "Unfreeze Track",
+        Some(_) => "Freeze Again",
+    };
+    let freeze = generator.then_some((Freeze, freeze, true));
     column(0, channel_items.into_iter().flatten().collect())
-        .chain(column(1, kind_items.to_vec()))
+        .chain(column(
+            1,
+            kind_items.iter().copied().chain(freeze).collect(),
+        ))
         .collect()
 }
 
@@ -208,6 +220,7 @@ mod tests {
                     (1, "Add Track", true),
                     (1, "Add MIDI CC track…", true),
                     (1, "Add Pitch Bend track", true),
+                    (1, "Freeze Track", true),
                 ])
                 .collect();
             assert_eq!(menu(&song, channel, 0), want, "{channel}");
@@ -225,6 +238,7 @@ mod tests {
                 (1, "Save as MIDI", true),
                 (1, "Add MIDI CC track…", true),
                 (1, "Add Pitch Bend track", true),
+                (1, "Freeze Track", true),
             ])
             .collect();
         assert_eq!(menu(&song(), 2, 0), want);
@@ -239,6 +253,7 @@ mod tests {
                     (1, "Add Track", true),
                     (1, "Sync All Samples", false),
                     (1, "Add Pitch Bend track", true),
+                    (1, "Freeze Track", true),
                 ])
                 .collect();
             assert_eq!(menu(&song, channel, 0), want, "{channel}");
@@ -340,7 +355,8 @@ mod tests {
                 AddNotesTrack,
                 SaveMidi,
                 AddCcTrack,
-                AddPitchTrack
+                AddPitchTrack,
+                Freeze
             ]
         );
     }

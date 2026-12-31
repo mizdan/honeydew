@@ -59,7 +59,10 @@ impl HoneydewApp {
         // Looked up here too when no engine was built (no audio yet).
         let read = sample_cache::reader(&self.files);
         self.audio.samples.load_live(&self.song, &self.song, &read);
-        self.missing_audio = self.audio.samples.missing().next().is_some();
+        // A frozen track whose render is missing plays its instruments: nothing the user misses.
+        let renders = (self.song.channels.iter()).filter_map(|c| c.file.frozen.as_ref());
+        let renders: Vec<_> = renders.map(|f| f.key()).collect();
+        self.missing_audio = (self.audio.samples.missing()).any(|key| !renders.contains(key));
     }
 
     /// Each frame: the loader's downloads go on; a song waiting for them shows its count, or [`RETRYING`], until each

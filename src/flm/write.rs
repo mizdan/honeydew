@@ -487,7 +487,26 @@ fn write_channel(writer: &mut ChunkWriter, channel: &Channel, row: usize) -> Res
             Ok(())
         })?;
     }
+    // Honeydew's own frozen track, only when there is one: `vstr32` its render's path in the user folder, `u32` its
+    // frames, `u32` their rate and the fingerprint's low and high `u32`.
+    if let Some(frozen) = &channel.file.frozen {
+        writer.chunk(*b"HDFz", |writer| {
+            writer.vstr32(frozen.path.as_bytes())?;
+            writer.u32(frozen.frames)?;
+            writer.u32(frozen.rate)?;
+            writer.u32(frozen.print as u32)?;
+            writer.u32((frozen.print >> 32) as u32)
+        })?;
+    }
     write_raw(writer, &channel.file.channel_unknown_chunks)
+}
+
+/// `channel`'s rack and tracks as a song's file holds them, for [`crate::freeze::print`].
+pub(crate) fn channel_bytes(channel: &Channel) -> Result<Vec<u8>, FlmError> {
+    let mut writer = ChunkWriter::new_file();
+    writer.chunk(*b"RACK", |writer| write_rack_chunk(writer, channel, &[]))?;
+    writer.chunk(*b"CHNL", |writer| write_channel(writer, channel, 0))?;
+    Ok(writer.into_bytes())
 }
 
 fn write_send(writer: &mut ChunkWriter, send: &SendState) -> Result<(), FlmError> {

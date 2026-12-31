@@ -44,6 +44,7 @@ pub(crate) mod automation;
 mod control;
 mod demo_restore;
 mod export;
+mod freeze;
 mod input;
 mod keys;
 mod midi;
@@ -268,6 +269,9 @@ pub struct HoneydewApp {
     /// `Burn Notes to Track` behind its loading screen: the channel's id, and whether the screen has had its frame
     /// (`app/tracks.rs`).
     burn: Option<(i32, bool)>,
+    /// `Freeze Track`'s render under way (`app/freeze.rs`), and the ids of the channels that play theirs.
+    freezing: Option<freeze::Freezing>,
+    frozen: Vec<i32>,
     /// The start's last song behind its loading screen (#187, [`Self::start_up`]): whether the start is a fresh one,
     /// and whether the screen has had its frame.
     starting: Option<(bool, bool)>,
@@ -370,6 +374,8 @@ impl Default for HoneydewApp {
             export: None,
             demo_restore: None,
             burn: None,
+            freezing: None,
+            frozen: Vec::new(),
             starting: None,
             midi: Default::default(),
             missing_audio: false,
@@ -823,6 +829,16 @@ impl HoneydewApp {
                 self.song_loaded();
             }
         }
+        // An edit without a rebuild that puts a frozen channel's render out of date, or back in date, needs one: the
+        // channel plays its instruments, or its render, from now on (`crate::freeze`).
+        let live = matches!(
+            edit,
+            SongEdit::ChannelParam | SongEdit::Param | SongEdit::Ongoing | SongEdit::RackState
+        );
+        let any = |s: &Song| s.channels.iter().any(|c| c.file.frozen.is_some());
+        if live && any(&self.song) && self.frozen_now() != self.frozen {
+            self.rebuild_as(tick, Handover::Edit);
+        }
     }
 
     /// A whole new song ([`SongEdit::Replaced`]), which stops every live note: a finger still on the piano or on the
@@ -929,6 +945,7 @@ impl HoneydewApp {
             self.sent_loop = self.engine_loop();
         }
         drop(read);
+        self.frozen = self.frozen_now();
         if let Some(start) = seek {
             self.audio.send(AudioCommand::Seek(start));
         }
@@ -2315,7 +2332,13 @@ impl HoneydewApp {
             theme: &self.theme,
             m: &metrics,
         };
-        let tracks = track_rows(&self.song, self.settings.show_hidden_tracks);
+        let mut tracks = track_rows(&self.song, self.settings.show_hidden_tracks);
+        // A frozen channel's header has the snowflake for its icon.
+        for row in tracks.iter_mut().filter(|row| row.lane == 0) {
+            if self.frozen.contains(&self.song.channels[row.channel].id) {
+                row.icon = crate::icons::IconId::Freeze;
+            }
+        }
         let answer = self.nav.answer();
         // The piano's scroll and zoom are the current channel's.
         (self.main_screen).keys_for(self.song.channels.get(self.selected_channel).map(|c| c.id));
@@ -2889,6 +2912,7 @@ impl HoneydewApp {
         #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
         self.updates();
         self.burn_notes(ctx, tick);
+        self.freeze_done(tick);
         self.start_up(ctx);
         self.bundle_wait(ctx, tick);
         self.file_drop(ctx, &metrics, tick);
@@ -3022,6 +3046,7 @@ mod tests {
     mod export;
     mod factory_templates;
     mod floating_row;
+    mod freeze;
     mod instruments_picker;
     mod keyboard_state;
     mod keymap_actions;

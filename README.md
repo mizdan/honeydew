@@ -81,6 +81,17 @@ On the desktop and Android, SONGS → Import → Import folder copies a whole fo
 
 ---
 
+## Freezing tracks
+
+To save CPU, long-press (or right-click) a track's header and tap **Freeze Track**. Honeydew renders the track to audio and plays that instead of its instruments and effects. The header shows a snowflake while it does.
+
+- Volume, pan, mute, solo, sends and their automation still work.
+- Change anything else on the track, or the song's tempo, and its instruments play again. Undo the change to go back to the frozen audio, or tap **Freeze Again**.
+- **Unfreeze Track** brings the instruments back. The audio stays in the `Frozen Tracks` folder, where you can delete it.
+- Tracks tied to other channels (sidechains, MIDI sends, incoming audio) and songs with tempo automation can't be frozen.
+
+---
+
 ## Plugins
 
 The desktop app can use VST3, VST2 and CLAP plugins as instruments and effects.

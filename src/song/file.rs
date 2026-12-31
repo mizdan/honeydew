@@ -312,6 +312,21 @@ pub struct ChannelFileState {
     /// Honeydew's own `HDMd`: the targets of its rack's Modulators, one each. Kept here, outside the rack, so that each
     /// target edit is an undo step (no undo step covers the rack).
     pub modulations: Vec<Modulation>,
+    /// Honeydew's own `HDFz`: the channel's render ([`crate::freeze`]).
+    pub frozen: Option<Frozen>,
+}
+
+/// `Freeze Track` (Honeydew's own, [`crate::freeze`]): the render a channel plays in place of its rack. Saved in an
+/// `HDFz`, which other readers skip.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frozen {
+    /// The render, a file in the user folder (`/` between its parts).
+    pub path: String,
+    /// Its length in frames, and their rate in Hz.
+    pub frames: u32,
+    pub rate: u32,
+    /// What it was rendered from ([`crate::freeze::print`]).
+    pub print: u64,
 }
 
 /// A Modulator's target (Honeydew's own, `honeydew_audio::modulator`): the param its signal moves, any automatable
@@ -375,6 +390,7 @@ impl Default for ChannelFileState {
             midi_input: MidiInput::default(),
             midi_sends: Vec::new(),
             modulations: Vec::new(),
+            frozen: None,
         }
     }
 }

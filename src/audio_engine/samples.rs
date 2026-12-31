@@ -5,6 +5,7 @@
 
 use crate::flm::chunk::{ChunkIter, ContentPath, ContentRoot, Cursor};
 use crate::flm::sf2d::Sf2d;
+use crate::freeze;
 use crate::panels::inst::three_osc;
 use crate::project_files::BUILT_IN;
 use crate::sample_cache::{Refs, SampleCache, SampleKey};
@@ -14,7 +15,7 @@ use honeydew_audio::stream::Pcm;
 
 /// Hands every sample `song` plays to `refs`, channel by channel.
 pub(crate) fn walk(song: &Song, refs: &mut Refs) {
-    for channel in &song.channels {
+    for (index, channel) in song.channels.iter().enumerate() {
         drum_slots(channel, refs);
         dw_zones(channel, refs);
         audio_clips(channel, refs);
@@ -22,6 +23,11 @@ pub(crate) fn walk(song: &Song, refs: &mut Refs) {
         // Each lane kind appends its source here: audio clips, DW zones …
         slicer_loops(channel, refs);
         custom_shapes(channel, refs);
+        // A frozen channel's own samples stay too: unfrozen, it plays at once.
+        if let Some(frozen) = (channel.file.frozen.as_ref()).filter(|_| freeze::valid(song, index))
+        {
+            refs.add_slot(&frozen.slot());
+        }
     }
 }
 

@@ -451,6 +451,8 @@ impl ProjectFiles {
     /// and the count of original content files left out. An error carries its message's title.
     fn archive(&self, song: &Song, name: &str) -> Result<(Vec<u8>, usize), (&'static str, String)> {
         let mut song = stamped(song, name.to_owned());
+        // A frozen track goes as the track it is, without its render.
+        song.channels.iter_mut().for_each(|c| c.file.frozen = None);
         let (user_files, left_out) = self.user_files_of(&mut song);
         let flm = (self.codec.write)(&song).map_err(|e| (SAVE_FAILED, e))?;
         let mut entries = vec![(format!("{name}.flm"), flm)];
@@ -558,6 +560,8 @@ pub struct Job {
     split: Option<Box<Stems>>,
     /// What each file is tagged with ([`Self::with_tags`]).
     tags: Vec<(&'static str, String)>,
+    /// A freeze ([`Self::freeze`]): its busy screen's title.
+    freeze: Option<String>,
 }
 
 /// What a [`Job::step`] ended with.
@@ -651,7 +655,39 @@ impl Job {
             stage: Stage::Rendering(Box::new(render)),
             split,
             tags: Vec::new(),
+            freeze: None,
         })
+    }
+
+    /// Starts `Freeze Track`'s render of channel `channel` ([`Render::frozen`]), which ends with a 32-bit float WAV
+    /// ([`Done::File`]) of [`Self::frozen_frames`] frames.
+    pub fn freeze(
+        song: &Song,
+        samples: &SampleCache,
+        channel: usize,
+        rate: u32,
+    ) -> Result<Self, RenderError> {
+        let render = Render::frozen(song, samples, channel, rate)?;
+        Ok(Self {
+            export: Export {
+                format: ExportFormat::Wav,
+                path: PathBuf::new(),
+                split: Split::Off,
+                send: false,
+            },
+            rate,
+            high_quality: true,
+            stage: Stage::Rendering(Box::new(render)),
+            split: None,
+            tags: Vec::new(),
+            freeze: Some(format!("Freezing \"{}\"", song.channels[channel].name)),
+        })
+    }
+
+    /// The frames of a freeze's WAV.
+    pub fn frozen_frames(wav: &[u8]) -> u32 {
+        let head = header(3, 2, 0, 32, 0, &info_chunk(&[])).len();
+        u32::try_from(wav.len().saturating_sub(head) / 8).unwrap_or(u32::MAX)
     }
 
     /// The job tags each file it writes with `tags` ([`tags`]), but an FLP's stems: `flp::export` reads their plain
@@ -670,6 +706,9 @@ impl Job {
     /// The busy screen's title for the stage the next [`Self::step`] runs: `Rendering "<file>"`, `Processing
     /// "<file>"` or `Encoding "<file>"`, under `Exporting channel <n>: <channel name>` for a stem.
     pub fn title(&self) -> String {
+        if let Some(title) = &self.freeze {
+            return title.clone();
+        }
         let next = (self.split.as_ref()).is_some_and(|split| split.at < split.stems.len());
         let stage = match self.stage {
             // Between stems: the next one renders next.

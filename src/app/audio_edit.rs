@@ -318,6 +318,7 @@ impl HoneydewApp {
         // shows): the rebuild loads nothing without an output. Then every clip on it (the edited one, and others a
         // `Replace` changed under them) gets @28 and the loop of its new length, in this same undo step.
         let key = SampleKey::File(file);
+        crate::freeze::file_changed(&mut self.song, &key);
         let samples = &mut self.audio.samples;
         samples.forget(&key);
         samples.load_live(&self.song, &self.song, &sample_cache::reader(&self.files));

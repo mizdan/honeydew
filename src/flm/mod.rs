@@ -1,7 +1,7 @@
 pub mod chunk;
 mod legacy;
 mod read;
-mod write;
+pub(crate) mod write;
 
 pub use chunk::FlmError;
 pub use legacy::{read_flgsynth, read_flms};

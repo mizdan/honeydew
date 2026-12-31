@@ -80,7 +80,11 @@ impl HoneydewApp {
                     self.files.write_stem(&export, &name, bytes);
                     return self.navigate(Nav::Open(Overlay::Busy { title }));
                 }
-                Some(Done::File(bytes)) => self.files.write_export(&export, bytes),
+                Some(Done::File(mut bytes)) => {
+                    if !self.freeze_rendered(&mut bytes) {
+                        self.files.write_export(&export, bytes);
+                    }
+                }
                 Some(Done::Stems) => self.files.stems_rendered(),
                 Some(Done::Rendered(song, stems)) => {
                     self.files.flp_rendered(&song, &export, &stems)
@@ -94,6 +98,8 @@ impl HoneydewApp {
     /// The export under way is over: its busy screen goes. One still away stops, and its job comes back to be dropped.
     fn export_over(&mut self, ctx: &egui::Context) {
         self.export = None;
+        // A freeze that ended without its render is over too.
+        self.freezing.take_if(|f| !f.rendered());
         ctx.request_repaint();
         self.nav
             .overlays

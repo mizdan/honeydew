@@ -29,8 +29,8 @@ use crate::song::plugin::{self, PluginParam, PluginRef};
 use crate::song::points::{Shape, ShapeKind};
 use crate::song::{
     AutomationTarget, CHANNEL_ID_LIMIT, Channel, ChannelKind, Clip, ClipFileState, DrumGrid,
-    DrumKit, Event, KeyboardState, Lane, LaneKind, MetaState, MidiSend, Modulation, ModuleInstance,
-    PPQ, Raw, RawChunk, SamplerSlot, SendState, Song, SynthKind, TimeSig,
+    DrumKit, Event, Frozen, KeyboardState, Lane, LaneKind, MetaState, MidiSend, Modulation,
+    ModuleInstance, PPQ, Raw, RawChunk, SamplerSlot, SendState, Song, SynthKind, TimeSig,
 };
 use honeydew_audio::dwp::Cstm;
 
@@ -977,6 +977,23 @@ impl Reader {
                                 target: AutomationTarget { instance_id, param },
                             });
                         }
+                    }
+                }
+                // Honeydew's own frozen track (`flm::write`); one that does not read is none.
+                b"HDFz" => {
+                    let mut reader = child.reader();
+                    let path = reader.vstr32().map(text).unwrap_or_default();
+                    if let (Ok(frames), Ok(rate), Ok(low), Ok(high)) =
+                        (reader.u32(), reader.u32(), reader.u32(), reader.u32())
+                        && !path.is_empty()
+                    {
+                        self.charge(path.len(), &child.path)?;
+                        channel.file.frozen = Some(Frozen {
+                            path,
+                            frames,
+                            rate,
+                            print: u64::from(high) << 32 | u64::from(low),
+                        });
                     }
                 }
                 _ => self.unknown(&child, &mut channel.file.channel_unknown_chunks)?,

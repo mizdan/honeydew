@@ -233,6 +233,9 @@ pub struct SongAudioEngine {
     preview: Option<preview::Preview>,
     /// The Modulators' targets ([`modulation`]).
     modulation: modulation::Modulations,
+    /// The channel whose rack output, before its strip, is the engine's output in the mix's place, and that output of
+    /// the last segment: a freeze's render ([`Self::tap`]).
+    tap: Option<(usize, OwnedStereoBuffer)>,
 }
 
 impl SongAudioEngine {
@@ -259,6 +262,9 @@ impl SongAudioEngine {
         samples: &SampleCache,
         input: Option<&LiveInput>,
     ) -> Result<Self, EngineError> {
+        // A frozen channel plays its render, which may ring on past the song's own end.
+        let song_beats = crate::render::song_length_beats(song);
+        let song = &*crate::freeze::view(song, samples);
         let tempo_bpm = song.tempo_bpm as f32;
         if !sample_rate.is_finite()
             || sample_rate <= 0.0
@@ -517,7 +523,7 @@ impl SongAudioEngine {
             frame: 0,
             phase: 0.0,
             loop_frames: None,
-            song_beats: Some(crate::render::song_length_beats(song)),
+            song_beats: Some(song_beats),
             playing: false,
             metronome: Metronome::new(sample_rate),
             armed: false,
@@ -536,6 +542,7 @@ impl SongAudioEngine {
             silence: Vec::new(),
             preview: None,
             modulation,
+            tap: None,
         };
         engine.sync_mixer_controls();
         engine.apply_settings();
@@ -545,6 +552,17 @@ impl SongAudioEngine {
                 .map(|(start, end)| (start.into(), end.into())),
         );
         Ok(engine)
+    }
+
+    /// The engine puts out channel `channel` as its rack leaves it, before its strip, in place of the mix.
+    pub fn tap(&mut self, channel: usize) {
+        self.tap = Some((
+            channel,
+            OwnedStereoBuffer {
+                left: Vec::new(),
+                right: Vec::new(),
+            },
+        ));
     }
 
     /// This engine, built for a song that differs from the playing one only in its clips (a Mute or Unmute,
@@ -866,6 +884,10 @@ impl SongAudioEngine {
         {
             self.preview = None;
         }
+        let master = match &mut self.tap {
+            Some((_, tapped)) => tapped,
+            None => master,
+        };
         for frame in 0..frames {
             if channels == 1 {
                 output[frame] = 0.5 * (master.left[frame] + master.right[frame]);
@@ -882,6 +904,7 @@ impl SongAudioEngine {
         let _ = frames;
         #[cfg(multi_core)]
         if self.multi_core
+            && self.tap.is_none()
             && frames >= 128
             && self.mixer.has_parallel_stage()
             && let Some(pool) = parallel::pool()
@@ -957,6 +980,10 @@ impl SongAudioEngine {
                 return false;
             }
             tap_keys(&self.mixer, audio, buffers, index);
+            if let Some((_, tapped)) = self.tap.as_mut().filter(|(tap, _)| *tap == index) {
+                tapped.left.clone_from(&buffers[index].left);
+                tapped.right.clone_from(&buffers[index].right);
+            }
             self.mixer.route_channel(buffers, index);
         }
         true

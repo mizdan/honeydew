@@ -2,6 +2,7 @@
 //! channel and module by module (`SongAudioEngine::adopting_edit`), so the sound goes on as if the engine were never
 //! rebuilt, and the difference of the songs says whether it re-syncs and which channels get all notes off first.
 
+use crate::freeze;
 use crate::song::{Channel, Clip, Event, Lane, LaneKind, Song};
 
 /// How the engine for an edited song takes over the playing one.
@@ -29,6 +30,7 @@ pub(super) struct Edit {
 /// the channels its MIDI sends play into, with no re-sync. `last` is scratch.
 pub(super) fn edit(last: &mut Song, new: &Song, tempo_moved: bool) -> Edit {
     let tempo = tempo_moved || last.tempo_bpm != new.tempo_bpm;
+    let (was, now) = (freeze::valid_ids(last), freeze::valid_ids(new));
     let deleted: Vec<i32> = (last.channels.iter().map(|c| c.id))
         .filter(|id| !new.channels.iter().any(|c| c.id == *id))
         .collect();
@@ -37,6 +39,13 @@ pub(super) fn edit(last: &mut Song, new: &Song, tempo_moved: bool) -> Edit {
         resync: (tempo && sampled(new)) || !deleted.is_empty(),
         silence: Vec::new(),
     };
+    // A channel that starts or stops playing its render (`crate::freeze`) starts over at the playhead.
+    for (index, channel) in new.channels.iter().enumerate() {
+        if was.contains(&channel.id) != now.contains(&channel.id) {
+            edit.resync = true;
+            edit.silence.push(index);
+        }
+    }
     fn midi_sends(song: &Song, id: i32) -> &[crate::song::MidiSend] {
         let channel = song.channels.iter().find(|c| c.id == id);
         channel.map_or(&[], |c| &c.file.midi_sends)

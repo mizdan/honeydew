@@ -134,6 +134,8 @@ pub struct Render {
     /// The range start, in ticks.
     start: f64,
     kept: Kept,
+    /// A freeze's render ([`Self::frozen`]): the channel.
+    tap: Option<usize>,
 }
 
 /// What pass 1 keeps of the frames it renders, and what pass 2 hands out from it.
@@ -149,6 +151,8 @@ struct Kept {
     /// `Wrap`: the range's first `overlap` frames (as many as the tail has, up to the range's), the tail added on.
     head: [Vec<f32>; 2],
     overlap: usize,
+    /// What a frame is audible above: [`AUDIBLE`], or for a freeze [`SILENT`].
+    floor: f32,
 }
 
 impl Kept {
@@ -163,6 +167,7 @@ impl Kept {
             last: None,
             head: [Vec::with_capacity(overlap), Vec::with_capacity(overlap)],
             overlap,
+            floor: AUDIBLE,
         }
     }
 
@@ -186,7 +191,7 @@ impl Kept {
                     .zip(frame)
                     .for_each(|(h, &x)| h[t] += x);
             }
-        } else if frame.iter().any(|x| x.abs() > AUDIBLE) {
+        } else if frame.iter().any(|x| x.abs() > self.floor) {
             self.last = Some(f);
         }
     }
@@ -277,6 +282,48 @@ impl Render {
             spec,
             start,
             kept: Kept::new(range, tail, spec.remainder),
+            tap: None,
+        })
+    }
+
+    /// The render `Freeze Track` plays for channel `channel` ([`crate::freeze`]): its rack's output, before its strip,
+    /// over the whole song and until its tail is silent, at `rate` Hz, as it is: no fade, no 16-bit intermediate.
+    pub fn frozen(
+        song: &Song,
+        samples: &SampleCache,
+        channel: usize,
+        rate: u32,
+    ) -> Result<Self, RenderError> {
+        let spec = RenderSpec {
+            range: RenderRange::Full,
+            remainder: Remainder::Leave,
+            normalize: false,
+            high_quality: true,
+            rate,
+            solo: None,
+            master_effects: true,
+        };
+        let end = song_length_beats(song) * f64::from(PPQ);
+        let song = crate::freeze::alone(song, channel);
+        let mut engine = engine(&song, samples, rate, 0.0)?;
+        engine.tap(channel);
+        let range = engine.frames_to_tick(end as u64).ceil();
+        if range.is_nan() || range > f64::from(MAX_SECS) * f64::from(rate) {
+            return Err(RenderError::TooLong);
+        }
+        let (range, tail) = (range as usize, TAIL_SECS * rate as usize);
+        let mut pass = Pass::new(engine, range, tail, range + tail, &spec);
+        pass.raw = true;
+        let mut kept = Kept::new(range, tail, spec.remainder);
+        kept.floor = SILENT;
+        Ok(Self {
+            pass,
+            song,
+            samples: samples.clone(),
+            spec,
+            start: 0.0,
+            kept,
+            tap: Some(channel),
         })
     }
 
@@ -313,14 +360,20 @@ impl Render {
             spec,
             start: tick,
             kept,
+            tap,
         } = self;
         let (start, end) = kept.bounds(&spec)?;
         let (range, tail) = (pass.range, pass.tail);
         // Pass 1's engine goes before pass 2's is built.
         drop(pass);
-        let engine = engine(&song, &samples, spec.rate, tick)?;
+        let mut engine = engine(&song, &samples, spec.rate, tick)?;
+        if let Some(channel) = tap {
+            engine.tap(channel);
+        }
+        let mut pass = Pass::new(engine, range, tail, end, &spec);
+        pass.raw = tap.is_some();
         Ok(Stream {
-            pass: Pass::new(engine, range, tail, end, &spec),
+            pass,
             start,
             head: kept.head,
             peak: spec.normalize.then_some(kept.peak),
@@ -432,6 +485,8 @@ struct Pass {
     /// The tail's silent frames in a row, and how many end it.
     quiet: usize,
     hush: usize,
+    /// The frames stay as the engine renders them ([`Render::frozen`]).
+    raw: bool,
 }
 
 impl Pass {
@@ -452,6 +507,7 @@ impl Pass {
             high_quality: spec.high_quality,
             quiet: 0,
             hush: QUIET_SECS * spec.rate.max(1) as usize,
+            raw: false,
         }
     }
 
@@ -473,7 +529,7 @@ impl Pass {
         let block = &mut self.block[..2 * frames];
         self.engine.render(block, 2);
         for (frame, f) in block.as_chunks_mut::<2>().0.iter_mut().zip(done..) {
-            for x in frame.iter_mut() {
+            for x in frame.iter_mut().filter(|_| !self.raw) {
                 *x = shape(*x, f, self.range, self.tail, self.high_quality);
             }
             self.quiet = quiet(self.quiet, f >= self.range, frame);
