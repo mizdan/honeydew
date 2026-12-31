@@ -1,0 +1,23 @@
+[package]
+name = "honeydew-electric-bass"
+description = "Noteahead's physically modelled electric bass, ported to Rust as a built-in synth"
+version = "0.1.0"
+edition = "2024"
+# Noteahead (https://github.com/juzzlin/Noteahead) is GPL 3.0 or later; its notice is in THIRD_PARTY_NOTICES.md.
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+# The plugin framework and the editor the small effects share, drawn from a table of controls.
+nih_plug = { path = "../../vendor/nih-plug" }
+lemon-small-fx = { path = "../../vendor/lemon-studio/lemon-small-fx", features = ["embed"] }
+os-plugkit = { path = "../../vendor/lemon-studio/os-plugkit", features = ["embed"] }
+os-ui = { path = "../../vendor/lemon-studio/os-ui" }
+
+[dev-dependencies]
+os-clap = { path = "../../vendor/lemon-studio/os-clap" }
+os-engine = { path = "../../vendor/lemon-studio/os-engine", features = ["plugins"] }
+os-host = { path = "../../vendor/lemon-studio/os-host" }

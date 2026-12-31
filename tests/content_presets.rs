@@ -154,11 +154,14 @@ fn heard(stereo: &[f32]) -> Heard {
 
 fn check_bank(kind: SynthKind, count: usize) {
     let folder = preset_folder(kind.type_id()).unwrap();
-    check(folder, count, |path, keys| play(kind, path, keys));
+    check(folder, count, NEAR, |path, keys| play(kind, path, keys));
 }
 
+/// Presets whose brightness is this close, as a natural log, may sound alike; 0 compares none.
+const NEAR: f32 = 0.05;
+
 /// Renders the bank in `folder` with `play`, prints what each preset sounds like, and checks it; every failure is listed at the end.
-fn check(folder: &str, count: usize, play: impl Fn(&Path, &[u8]) -> Vec<f32>) {
+fn check(folder: &str, count: usize, near: f32, play: impl Fn(&Path, &[u8]) -> Vec<f32>) {
     let bank = bank(folder);
     assert_eq!(bank.len(), count, "{folder}");
     let mut rows: Vec<(String, String, Heard)> = Vec::new();
@@ -209,7 +212,7 @@ fn check(folder: &str, count: usize, play: impl Fn(&Path, &[u8]) -> Vec<f32>) {
     // No two presets of a bank sound alike by brightness and envelope, whatever their levels.
     for (i, (_, a, ha)) in rows.iter().enumerate() {
         for (_, b, hb) in &rows[..i] {
-            let alike = (ha.hz / hb.hz).ln().abs() < 0.05
+            let alike = (ha.hz / hb.hz).ln().abs() < near
                 && (ha.held_db - hb.held_db).abs() < 3.0
                 && (ha.tail_db - hb.tail_db).abs() < 3.0;
             check(!alike, format!("{a} and {b} sound alike: {ha:?} {hb:?}"));
@@ -246,5 +249,12 @@ fn every_three_osc_preset_plays_c3_with_a_sound_of_its_own() {
 /// Not ours but mtyas's, trimmed to the same levels.
 #[test]
 fn every_topmodel_preset_plays_c3_with_a_sound_of_its_own() {
-    check("TopModel", 20, play_plugin);
+    check("TopModel", 20, NEAR, play_plugin);
+}
+
+/// Jussi Lind's, at their own levels. All are one bass through its pickups, which these measures can't tell apart
+/// (`NEAR` 0): the synth's own tests compare the sounds themselves (`crates/electric-bass/tests/engine.rs`).
+#[test]
+fn every_electric_bass_preset_plays_c3() {
+    check("Electric Bass", 13, 0.0, play_plugin);
 }

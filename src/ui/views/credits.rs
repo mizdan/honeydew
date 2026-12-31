@@ -35,6 +35,9 @@ fn effects() -> String {
 /// The built-in synth TopModel's credit (`crates/topmodel`).
 const TOPMODEL: &str = "TopModel: a physical modelling synth by mtyas (GPL-3.0-only), ported to Rust, \
                         https://github.com/mtyas/TopModel";
+/// The built-in synth Electric Bass's credit (`crates/electric-bass`).
+const ELECTRIC_BASS: &str = "Electric Bass: from Noteahead by Jussi Lind (GPL-3.0-or-later), ported to Rust, \
+                             https://github.com/juzzlin/Noteahead";
 /// The repo's notices for the third-party code the app includes.
 const THIRD_PARTY: &str = "Third-party software notices: THIRD_PARTY_NOTICES.md";
 /// The bundled sounds' section, and its only line without a bundle.
@@ -84,6 +87,7 @@ fn lines(bundle: Option<&Bundle>, loading: &mut bool) -> Vec<String> {
         LOGO,
         &effects(),
         TOPMODEL,
+        ELECTRIC_BASS,
         THIRD_PARTY,
         "",
         SOUNDS,
@@ -230,6 +234,7 @@ mod tests {
         for want in [
             LOGO,
             TOPMODEL,
+            ELECTRIC_BASS,
             "License MIT:",
             "MuseScore_General by S. Christian Collins",
             "Full notice in CREDITS.txt",

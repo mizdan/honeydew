@@ -1227,6 +1227,46 @@ fn a_topmodel_preset_loads_into_the_running_plugin_and_the_arrows_step_on() {
     }
 }
 
+/// Electric Bass's bank has no folders: its presets follow `My Files`, and the arrows step through all of them.
+#[test]
+fn the_arrows_step_through_the_electric_bass_presets() {
+    use honeydew_electric_bass::presets::PRESETS;
+    use honeydew_electric_bass::settings::SETTINGS;
+    let (mut rig, _) = with_web_files(&[]);
+    let channel = &mut rig.app.song.channels[2];
+    let channel_id = channel.id;
+    let uid = crate::plugins::builtin::named("Electric Bass").uid;
+    let id = crate::plugins::add(&mut channel.rack, channel_id, uid, 0).unwrap();
+    rig.app.song_edited(SongEdit::Final, 0);
+    rig.open_rack(2);
+    rig.slide_rack();
+    rig.click_id(preset_button(2, id));
+    picker_row(&mut rig, 1);
+    rig.frame(vec![]);
+    close_picker(&mut rig);
+    let mut seen = Vec::new();
+    for i in 0..PRESETS.len() {
+        if i > 0 {
+            let card = rack_id(2).with(("rack card", id));
+            rig.click_id(card.with("Next preset"));
+            rig.frame(vec![]);
+        }
+        let module = &rig.app.song.channels[2].rack.modules[0];
+        let name = module.file.preset_name.clone();
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (k, (s, v)) in SETTINGS.iter().zip(preset.values().0).enumerate() {
+            let (lo, hi) = s.range;
+            let at = (v - lo) as f32 / (hi - lo) as f32;
+            let got = module.params[1 + k];
+            assert!((got - at).abs() < 1e-4, "{name} {}: {got} {at}", s.id);
+        }
+        seen.push(name);
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), PRESETS.len());
+}
+
 /// `Copy Rack` (row 2 without `Load Drumset`) in `channel`'s open rack.
 fn copy_rack(rig: &mut Rig, channel: usize) {
     rig.click_id(rack_id(channel).with("rack menu button"));
@@ -1895,7 +1935,7 @@ fn with_rack_channel(types: &[u16]) -> Rig {
 /// 5, GMSynth 6, MiniSynth 7, Slicer 8, SoundFont Player 9, SuperSaw 10, Transistor Bass 11.
 const THREE_X_OSC: usize = 4;
 const DW_SAMPLER: usize = 5;
-const GM_SYNTH: usize = 6;
+const GM_SYNTH: usize = 7;
 const INSERT_BELOW: (usize, usize) = (1, 2);
 
 #[test]

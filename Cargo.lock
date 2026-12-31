@@ -1955,6 +1955,7 @@ dependencies = [
  "eframe",
  "getrandom 0.3.4",
  "honeydew-audio",
+ "honeydew-electric-bass",
  "honeydew-topmodel-plugin",
  "jni 0.21.1",
  "lemon-3x-osc",
@@ -2024,6 +2025,19 @@ dependencies = [
  "signalsmith-stretch",
  "symphonia 0.5.5",
  "zvidlib-vorbis-encoder",
+]
+
+[[package]]
+name = "honeydew-electric-bass"
+version = "0.1.0"
+dependencies = [
+ "lemon-small-fx",
+ "nih_plug",
+ "os-clap",
+ "os-engine",
+ "os-host",
+ "os-plugkit",
+ "os-ui",
 ]
 
 [[package]]

@@ -20,16 +20,16 @@
 //! DISTORTION page: on, Drive (`#9`) 0 unless the preset drives it, Drive Vol. (`#10`) as makeup, so the bank peaks at
 //! −9 … −11 dBFS like the other basses.
 //!
-//! GMSynth ([`gm_synth`]) and 3x Osc ([`three_osc`]) keep their banks in their own files. So does TopModel
-//! ([`topmodel`]), a built-in plugin: its presets are its plugin's states, and mtyas's, not ours.
+//! GMSynth ([`gm_synth`]) and 3x Osc ([`three_osc`]) keep their banks in their own files. So do TopModel
+//! and Electric Bass ([`ported`]), built-in plugins: their presets are their plugins' states, and their makers', not ours.
 
 use std::collections::HashMap;
 use std::iter::once;
 use std::path::Path;
 
 mod gm_synth;
+mod ported;
 mod three_osc;
-mod topmodel;
 
 use super::{Entry, PRESETS, ROOT};
 use crate::flm;
@@ -128,7 +128,7 @@ pub(super) fn entries() -> Vec<Entry> {
                 move || flm::write_preset(&module(t, preset)).expect("a bank preset writes");
             Some(Entry::new(rel(t, preset)?, bytes))
         })
-        .chain(topmodel::entries())
+        .chain(ported::entries())
         .collect()
 }
 

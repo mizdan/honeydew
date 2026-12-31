@@ -133,7 +133,7 @@ impl Row {
 
 /// The Modules sections: [`SECTIONS`], then Lemon Studio's built-in plugins ([`crate::plugins::builtin`]), on every
 /// platform, in their own, LEMON STUDIO (#86): the instruments, then the effects, each by name. A built-in synth of
-/// another maker (TopModel) is among the synths.
+/// another maker (TopModel, Electric Bass) is among the synths.
 fn sections() -> Vec<(Option<&'static str>, Vec<Entry>)> {
     let entry = |plugin: &crate::plugins::builtin::Builtin| PluginEntry {
         uid: plugin.uid,

@@ -49,7 +49,7 @@ fn rendered_energy(song: &Song) -> f32 {
 /// A note on each built-in synth sounds, with no NaN (the samplers play their samples in `tests/rt_alloc.rs`).
 #[test]
 fn a_built_in_lemon_trio_note_makes_sound() {
-    for name in ["Lemon Trio", "Citrus", "TopModel"] {
+    for name in ["Lemon Trio", "Citrus", "TopModel", "Electric Bass"] {
         let mut song = Song {
             tempo_bpm: 120.0,
             ..Song::default()

@@ -62,6 +62,8 @@ lemon-drum-sampler = { path = "vendor/lemon-studio/lemon-drum-sampler", features
 lemon-slicer = { path = "vendor/lemon-studio/lemon-slicer", features = ["linked", "embed"] }
 # TopModel, a physical modelling synth, ported from C++ (`crates/topmodel`) and built in as Lemon Studio's plugins are.
 honeydew-topmodel-plugin = { path = "crates/topmodel-plugin" }
+# Noteahead's Electric Bass, ported and built in the same way.
+honeydew-electric-bass = { path = "crates/electric-bass" }
 os-plugkit = { path = "vendor/lemon-studio/os-plugkit", features = ["embed"] }
 os-ui = { path = "vendor/lemon-studio/os-ui" }
 os-theme = { path = "vendor/lemon-studio/os-theme" }
@@ -194,4 +196,8 @@ opt-level = 3
 
 # TopModel's engine sums up to 512 modes a sample: its tests, which render whole seconds, take 25 s at opt-level 0.
 [profile.dev.package.honeydew-topmodel]
+opt-level = 3
+
+# As the Electric Bass's tests do.
+[profile.dev.package.honeydew-electric-bass]
 opt-level = 3

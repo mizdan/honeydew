@@ -3,7 +3,7 @@ use super::*;
 /// The Modules browser's list: `Paste`, `Rack Preset`, `Instrument`, then the sections. The NOTE EFFECT section's five entries are
 /// all the note effects of the registry. Lemon Reverb and Lemon Limiter are Honeydew's own (`honeydew_audio::lemon`), as is
 /// the Dynamic EQ, the De-esser, Denoise and Half Time. The built-in plugins (`crate::plugins::builtin`) are LEMON STUDIO,
-/// last (#86): the instruments, then the effects, each by name; TopModel, another maker's, is under SYNTH.
+/// last (#86): the instruments, then the effects, each by name; TopModel and Electric Bass, other makers', are under SYNTH.
 const SPEC: &[(&str, &[&str])] = &[
     ("", &["Paste", "Rack Preset", "Instrument"]),
     (
@@ -11,6 +11,7 @@ const SPEC: &[(&str, &[&str])] = &[
         &[
             "3x Osc",
             "DW Sampler",
+            "Electric Bass",
             "GMSynth",
             "MiniSynth",
             "Slicer",
@@ -236,6 +237,7 @@ fn where_no_instrument_goes_the_list_leaves_out_instrument_the_synths_and_the_no
             "Citrus",
             "Lemon Drum Sampler",
             "Lemon Slicer",
+            "Electric Bass",
             "TopModel",
         ];
         let notes = [
@@ -315,6 +317,7 @@ fn search_keeps_matching_entries_and_hides_empty_sections() {
         [
             "Instrument",
             "SYNTH",
+            "Electric Bass",
             "Transistor Bass",
             "ECHO",
             "Trance Delay",
@@ -915,6 +918,7 @@ fn top_level_lists_the_actions_then_the_instruments_then_the_effects_each_by_typ
             "SoundFont Player",
             // The built-in plugins, which have no type id of their own: by name.
             "Citrus",
+            "Electric Bass",
             "Lemon Drum Sampler",
             "Lemon Sampler",
             "Lemon Slicer",

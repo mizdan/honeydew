@@ -398,6 +398,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   (`Source/Presets/NewPresets.cpp`, in `src/presets.rs`) with their levels changed. MPE, the audio input,
   the recorded bodies, the chorus and the reverb are left out; `src/lib.rs` lists the other differences.
 
+## Noteahead (Electric Bass)
+
+- Source: Noteahead by Jussi Lind (<https://github.com/juzzlin/Noteahead>), commit 90c01de:
+  `src/plugins/devices/electric_bass` and, from `src/domain/dsp`, `modal_bass_string`, `svf_filter`, `cascaded_svf` and
+  `dc_blocker`.
+- Copyright (C) 2026 Jussi Lind <jussi.lind@iki.fi>.
+- License: GPL-3.0-or-later; the text is in [`LICENSE`](LICENSE).
+- Modified: ported from C++ to Rust in `crates/electric-bass`, with the partials computed in SIMD lanes, and built in as a
+  synth with its thirteen presets (`src/presets.rs`) and a panel of our own; `src/lib.rs` lists the other differences.
+  Its constants are fitted to two CC0 recordings by Karoryfer, which are not included.
+
 ## nih-plug (the built-in plugins' framework)
 
 - Source: <https://github.com/robbert-vdh/nih-plug>, commit `de421011f41a6d10fc8c7a6084e4f4dee0143683`, the core crate

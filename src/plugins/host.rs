@@ -1145,8 +1145,8 @@ pub fn instrument(
 ) -> Option<Box<dyn honeydew_audio::instrument::Instrument>> {
     let rate = rate as u32;
     let (plugin, params) = engine_instance(channel, module, rate)?;
-    // Issue #33: a plugin plays the sustain pedal itself, but Lemon Studio's built-in ones, which have none of their own
-    // (they ignore CC #64): the engine holds their note-offs, as for its own instruments.
+    // Issue #33: a plugin plays the sustain pedal itself, but the built-in ones other than TopModel, which have none of
+    // their own (they ignore CC #64): the engine holds their note-offs, as for its own instruments.
     let pedal =
         (module.file.plugin.as_deref().and_then(builtin::of)).is_none_or(|b| b.plays_pedal());
     Some(Box::new(PluginInstrument::new(
