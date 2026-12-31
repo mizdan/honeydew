@@ -1956,6 +1956,7 @@ dependencies = [
  "getrandom 0.3.4",
  "honeydew-audio",
  "honeydew-electric-bass",
+ "honeydew-paged-panel",
  "honeydew-rustortion",
  "honeydew-topmodel-plugin",
  "jni 0.21.1",
@@ -2032,6 +2033,7 @@ dependencies = [
 name = "honeydew-electric-bass"
 version = "0.1.0"
 dependencies = [
+ "honeydew-paged-panel",
  "lemon-small-fx",
  "nih_plug",
  "os-clap",
@@ -2042,9 +2044,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "honeydew-paged-panel"
+version = "0.1.0"
+dependencies = [
+ "lemon-small-fx",
+ "nih_plug",
+ "os-plugkit",
+ "os-ui",
+]
+
+[[package]]
 name = "honeydew-rustortion"
 version = "0.1.0"
 dependencies = [
+ "honeydew-paged-panel",
  "lemon-small-fx",
  "nih_plug",
  "os-clap",
@@ -2062,6 +2075,7 @@ version = "0.1.0"
 name = "honeydew-topmodel-plugin"
 version = "0.1.0"
 dependencies = [
+ "honeydew-paged-panel",
  "honeydew-topmodel",
  "lemon-small-fx",
  "nih_plug",

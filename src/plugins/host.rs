@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::{Arc, OnceLock, TryLockError};
 
+use honeydew_paged_panel::Page;
 use os_host::{Descriptor, Format, Kind, Library, ParamEvent, SharedPlugin};
 
 use super::builtin;
@@ -83,8 +84,8 @@ struct Hosted {
     /// goes to the plugin.
     song_values: Vec<f32>,
     window: Option<EditorWindow>,
-    /// A built-in plugin's editor, drawn into its rack card: its id and scale ([`lemon_editor`]).
-    embedded: Option<(u32, f32)>,
+    /// A built-in plugin's editor, drawn into its rack card: its id, scale and page ([`lemon_editor`]).
+    embedded: Option<(u32, f32, Option<Page>)>,
     name: String,
     /// Its crash was reported.
     stopped: bool,
@@ -1035,13 +1036,19 @@ fn open_window(hosted: &mut Hosted) -> Result<(), String> {
 /// The editor of built-in plugin module `instance_id` on the channel with id `channel_id`, drawn into its rack card
 /// (`os_plugkit::embed`) at `scale` device pixels per editor pixel: its id, opened now if it is not open, or opened
 /// again when it was opened at a scale more than 2 % off (a resized window; the card stretches it meanwhile). `None`
-/// while the plugin is not running.
-pub fn lemon_editor(channel_id: i32, instance_id: i32, scale: f32) -> Option<u32> {
+/// while the plugin is not running. With `page`, it shows that page of it ([`builtin::Builtin::pages`]).
+pub fn lemon_editor(
+    channel_id: i32,
+    instance_id: i32,
+    scale: f32,
+    page: Option<Page>,
+) -> Option<u32> {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(1);
     with(|host| {
         let hosted = host.live.get_mut(&(channel_id, instance_id))?;
-        if let Some((id, at)) = hosted.embedded
+        if let Some((id, at, shown)) = hosted.embedded
+            && shown == page
             && (at / scale - 1.0).abs() <= 0.02
             && os_plugkit::embed::is_open(id as _)
         {
@@ -1049,12 +1056,15 @@ pub fn lemon_editor(channel_id: i32, instance_id: i32, scale: f32) -> Option<u32
         }
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         os_plugkit::embed::set_scale(id as _, scale);
+        if let Some(page) = page {
+            honeydew_paged_panel::show_page(id as usize, page);
+        }
         let mut p = hosted.plugin.lock().ok()?;
         p.close_editor();
         // The handle is the editor's id ([`os_plugkit::embed::Parent`]).
         p.open_editor(id as usize as *mut std::ffi::c_void, scale)
             .ok()?;
-        hosted.embedded = Some((id, scale));
+        hosted.embedded = Some((id, scale, page));
         Some(id)
     })
 }
@@ -1066,7 +1076,7 @@ pub fn lemon_open(channel_id: i32, instance_id: i32) -> Option<u32> {
         host.live
             .get(&(channel_id, instance_id))?
             .embedded
-            .map(|(id, _)| id)
+            .map(|(id, ..)| id)
     })
 }
 
@@ -1077,7 +1087,7 @@ pub fn take_automate() -> Vec<(i32, i32, i32)> {
     with(|host| {
         let editor = |id| {
             let mut live = host.live.iter();
-            live.find(|(_, h)| h.embedded.is_some_and(|(e, _)| u64::from(e) == id as u64))
+            live.find(|(_, h)| h.embedded.is_some_and(|(e, ..)| u64::from(e) == id as u64))
         };
         (asked.into_iter())
             .filter_map(|(id, index)| {

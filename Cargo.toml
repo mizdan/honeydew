@@ -66,6 +66,8 @@ honeydew-topmodel-plugin = { path = "crates/topmodel-plugin" }
 honeydew-electric-bass = { path = "crates/electric-bass" }
 # Rustortion, a guitar and bass amp, an effect built in the same way.
 honeydew-rustortion = { path = "crates/rustortion" }
+# Their editors in pages that fill a phone held sideways.
+honeydew-paged-panel = { path = "crates/paged-panel" }
 os-plugkit = { path = "vendor/lemon-studio/os-plugkit", features = ["embed"] }
 os-ui = { path = "vendor/lemon-studio/os-ui" }
 os-theme = { path = "vendor/lemon-studio/os-theme" }

@@ -1,7 +1,8 @@
 //! Noteahead's Electric Bass (<https://github.com/juzzlin/Noteahead>, by Jussi Lind), a physical model of a
 //! finger-played five-string bass, as one of Honeydew's built-in plugins (`src/plugins/builtin.rs`): the
 //! [string](string) and what is [behind it](filters), the [left hand](engine), the [parameters](settings) and
-//! [presets], and the [editor](panel).
+//! [presets], and the [editor](panel), [laid out](wide) for a phone held
+//! sideways.
 //!
 //! It differs from the original in this: notes struck together are a chord, not hammer-ons; the legato can be turned
 //! off; a slide bends one note; partials bent past the sample rate's reach go silent; the output bends over near full
@@ -16,12 +17,13 @@ pub mod panel;
 pub mod presets;
 pub mod settings;
 pub mod string;
+pub mod wide;
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use honeydew_paged_panel::PagedEditor;
 use lemon_small_fx::Shared;
-use lemon_small_fx::editor::FxEditor;
 use lemon_small_fx::params::FxParams;
 use nih_plug::prelude::*;
 
@@ -127,7 +129,12 @@ impl Plugin for ElectricBass {
 
     fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         let (params, shared) = (self.params.clone(), self.shared.clone());
-        Some(Box::new(FxEditor::new(&panel::SPEC, params, shared)))
+        Some(Box::new(PagedEditor::new(
+            &panel::SPEC,
+            wide::laid_out,
+            params,
+            shared,
+        )))
     }
 
     fn initialize(

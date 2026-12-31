@@ -41,22 +41,47 @@ const fn middle(id: &'static str, cx: f32, cy: f32, caption: &'static str) -> Co
     dial(id, cx, cy, caption, true)
 }
 
-const fn list(id: &'static str, x: f32, top: f32, names: &'static [&'static str]) -> Control {
+pub(crate) const fn list(
+    id: &'static str,
+    x: f32,
+    top: f32,
+    names: &'static [&'static str],
+) -> Control {
     Control::Choice { id, x, top, names }
 }
 
 /// Fader `i` of the equalizer.
 const fn band(id: &'static str, i: usize, label: &'static str) -> Control {
+    fader(id, 28.0 + 26.8 * i as f32, 528.0, 594.0, label)
+}
+
+pub(crate) const fn fader(
+    id: &'static str,
+    x: f32,
+    top: f32,
+    bot: f32,
+    label: &'static str,
+) -> Control {
     Control::Fader {
         id,
-        x: 28.0 + 26.8 * i as f32,
-        top: 528.0,
-        bot: 594.0,
+        x,
+        top,
+        bot,
         label,
         col: BAND,
         bipolar: true,
         marks: &[0.5],
     }
+}
+
+/// The equalizer's settings and what their faders say.
+pub(crate) fn bands() -> Vec<(&'static str, &'static str)> {
+    (CONTROLS.iter())
+        .filter_map(|c| match *c {
+            Control::Fader { id, label, .. } => Some((id, label)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Lemon, as the knobs.
@@ -139,36 +164,40 @@ static CONTROLS: [Control; settings::COUNT] = [
     knob("volume", 606.0, 370.0, "VOLUME"),
 ];
 
-pub static SPEC: Spec = Spec {
-    name: "Rustortion",
-    word: "RUSTORTION",
-    about: "Guitar and bass amp by OpenSauce (MIT)",
-    settings: &SETTINGS,
-    version: None,
-    any_version: false,
-    fields: &[],
-    tail: &[],
-    blank: None,
-    locate: None,
-    size: (W, H),
-    cards: &CARDS,
-    controls: &CONTROLS,
-    display: None,
-    // Off the panel: the wordmark reads LEMON, and Rustortion isn't Lemon Studio's. A knob's menu has About.
-    mark: Mark {
-        x: -1000.0,
-        y: -1000.0,
-        anchor: 0.0,
-        stacked: false,
-    },
-    hint: Some(Rect::new(8.0, 611.0, 448.0, 22.0)),
-    labels: &[(547.0, 617.0, "RUSTORTION BY OPENSAUCE")],
-    text: settings::text,
-    parse: settings::parse,
-    // The sound is the plugin's (`crate::Rustortion`): the small effects' own holds fewer settings.
-    sound: |_, _| Box::new(NoSound),
-    rings: true,
-};
+pub static SPEC: Spec = spec();
+
+pub(crate) const fn spec() -> Spec {
+    Spec {
+        name: "Rustortion",
+        word: "RUSTORTION",
+        about: "Guitar and bass amp by OpenSauce (MIT)",
+        settings: &SETTINGS,
+        version: None,
+        any_version: false,
+        fields: &[],
+        tail: &[],
+        blank: None,
+        locate: None,
+        size: (W, H),
+        cards: &CARDS,
+        controls: &CONTROLS,
+        display: None,
+        // Off the panel: the wordmark reads LEMON, and Rustortion isn't Lemon Studio's. A knob's menu has About.
+        mark: Mark {
+            x: -1000.0,
+            y: -1000.0,
+            anchor: 0.0,
+            stacked: false,
+        },
+        hint: Some(Rect::new(8.0, 611.0, 448.0, 22.0)),
+        labels: &[(547.0, 617.0, "RUSTORTION BY OPENSAUCE")],
+        text: settings::text,
+        parse: settings::parse,
+        // The sound is the plugin's (`crate::Rustortion`): the small effects' own holds fewer settings.
+        sound: |_, _| Box::new(NoSound),
+        rings: true,
+    }
+}
 
 struct NoSound;
 
@@ -189,25 +218,6 @@ mod tests {
             let controls = CONTROLS.iter().filter(|c| c.id() == s.id);
             assert_eq!(controls.count(), 1, "{}", s.id);
         }
-        let params = lemon_small_fx::params::FxParams::new(&SPEC);
-        let vals = os_plugkit::vals::Vals::new(&params, params.live.clone(), None);
-        let mut canvas = os_ui::Canvas::new(W, H, 1.0).unwrap();
-        let state = Default::default();
-        let palette = os_plugkit::palette();
-        let hits = lemon_small_fx::view::paint(&SPEC, &mut canvas, &palette, &vals, &state, "");
-        let on_panel = |r: &Rect| r.x >= 0.0 && r.right() <= W as f32 && r.bottom() <= H as f32;
-        for (i, a) in hits.iter().enumerate() {
-            if a.t == lemon_small_fx::view::Target::Logo {
-                continue;
-            }
-            assert!(on_panel(&a.r), "{a:?}");
-            for b in &hits[i + 1..] {
-                let apart = a.r.right() <= b.r.x
-                    || b.r.right() <= a.r.x
-                    || a.r.bottom() <= b.r.y
-                    || b.r.bottom() <= a.r.y;
-                assert!(apart, "{a:?} {b:?}");
-            }
-        }
+        honeydew_paged_panel::check::apart(&SPEC);
     }
 }

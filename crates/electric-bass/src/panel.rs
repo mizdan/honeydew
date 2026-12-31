@@ -68,36 +68,40 @@ static CONTROLS: [Control; settings::COUNT] = [
     },
 ];
 
-pub static SPEC: Spec = Spec {
-    name: "Electric Bass",
-    word: "ELECTRIC BASS",
-    about: "Noteahead's physically modelled bass by Jussi Lind (GPL 3.0)",
-    settings: &SETTINGS,
-    version: None,
-    any_version: false,
-    fields: &[],
-    tail: &[],
-    blank: None,
-    locate: None,
-    size: (W, H),
-    cards: &CARDS,
-    controls: &CONTROLS,
-    display: None,
-    // Off the panel: the wordmark reads LEMON, and this isn't Lemon Studio's. A knob's menu has About.
-    mark: Mark {
-        x: -1000.0,
-        y: -1000.0,
-        anchor: 0.0,
-        stacked: false,
-    },
-    hint: Some(Rect::new(8.0, 204.0, 330.0, 22.0)),
-    labels: &[(408.0, 210.0, "BASS BY JUSSI LIND")],
-    text: settings::text,
-    parse: settings::parse,
-    // The synth's sound is its plugin's (`crate::ElectricBass`), not an effect's.
-    sound: |_, _| Box::new(NoSound),
-    rings: true,
-};
+pub static SPEC: Spec = spec();
+
+pub(crate) const fn spec() -> Spec {
+    Spec {
+        name: "Electric Bass",
+        word: "ELECTRIC BASS",
+        about: "Noteahead's physically modelled bass by Jussi Lind (GPL 3.0)",
+        settings: &SETTINGS,
+        version: None,
+        any_version: false,
+        fields: &[],
+        tail: &[],
+        blank: None,
+        locate: None,
+        size: (W, H),
+        cards: &CARDS,
+        controls: &CONTROLS,
+        display: None,
+        // Off the panel: the wordmark reads LEMON, and this isn't Lemon Studio's. A knob's menu has About.
+        mark: Mark {
+            x: -1000.0,
+            y: -1000.0,
+            anchor: 0.0,
+            stacked: false,
+        },
+        hint: Some(Rect::new(8.0, 204.0, 330.0, 22.0)),
+        labels: &[(408.0, 210.0, "BASS BY JUSSI LIND")],
+        text: settings::text,
+        parse: settings::parse,
+        // The synth's sound is its plugin's (`crate::ElectricBass`), not an effect's.
+        sound: |_, _| Box::new(NoSound),
+        rings: true,
+    }
+}
 
 struct NoSound;
 
@@ -118,25 +122,6 @@ mod tests {
             let controls = CONTROLS.iter().filter(|c| c.id() == s.id);
             assert_eq!(controls.count(), 1, "{}", s.id);
         }
-        let params = lemon_small_fx::params::FxParams::new(&SPEC);
-        let vals = os_plugkit::vals::Vals::new(&params, params.live.clone(), None);
-        let mut canvas = os_ui::Canvas::new(W, H, 1.0).unwrap();
-        let state = Default::default();
-        let palette = os_plugkit::palette();
-        let hits = lemon_small_fx::view::paint(&SPEC, &mut canvas, &palette, &vals, &state, "");
-        let on_panel = |r: &Rect| r.x >= 0.0 && r.right() <= W as f32 && r.bottom() <= H as f32;
-        for (i, a) in hits.iter().enumerate() {
-            if a.t == lemon_small_fx::view::Target::Logo {
-                continue;
-            }
-            assert!(on_panel(&a.r), "{a:?}");
-            for b in &hits[i + 1..] {
-                let apart = a.r.right() <= b.r.x
-                    || b.r.right() <= a.r.x
-                    || a.r.bottom() <= b.r.y
-                    || b.r.bottom() <= a.r.y;
-                assert!(apart, "{a:?} {b:?}");
-            }
-        }
+        honeydew_paged_panel::check::apart(&SPEC);
     }
 }

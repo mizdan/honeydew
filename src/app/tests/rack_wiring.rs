@@ -1307,6 +1307,47 @@ fn the_arrows_step_through_the_rustortion_presets() {
     assert_eq!(seen.len(), PRESETS.len());
 }
 
+/// On a phone held sideways Rustortion's and TopModel's editors fill the screen, and their buttons turn the pages.
+#[test]
+fn the_pages_turn_full_screen() {
+    for name in ["Rustortion", "TopModel"] {
+        turn_the_pages(name);
+    }
+}
+
+fn turn_the_pages(name: &str) {
+    let (mut rig, _) = with_web_files(&[]);
+    let channel = &mut rig.app.song.channels[2];
+    let plugin = crate::plugins::builtin::named(name);
+    let id = crate::plugins::add(&mut channel.rack, channel.id, plugin.uid, 0).unwrap();
+    rig.app.song_edited(SongEdit::Final, 0);
+    rig.open_rack(2);
+    rig.slide_rack();
+    let module = id;
+    let editor = Overlay::LemonEditor { channel: 2, module };
+    rig.app.navigate(Nav::Open(editor.clone()));
+    rig.frame(vec![]);
+    rig.frame(vec![]);
+    let button = |i: usize| egui::Id::new("lemon full screen").with(("page", i));
+    let lit = |rig: &Rig, i: usize| {
+        let r = rig
+            .ctx
+            .read_response(button(i))
+            .expect("a page's button")
+            .rect;
+        let ink = rig.app.theme.colors.text.to_color32();
+        let on = |s: &egui::epaint::ClippedShape| matches!(&s.shape, egui::Shape::Rect(b) if b.rect == r && b.fill == ink);
+        rig.out.shapes.iter().any(on)
+    };
+    assert!(lit(&rig, 0));
+    for i in 1..plugin.pages().len() {
+        rig.click_id(button(i));
+        rig.frame(vec![]);
+        assert!(lit(&rig, i) && !lit(&rig, i - 1), "{name} page {i}");
+        assert_eq!(rig.overlays().last(), Some(&editor));
+    }
+}
+
 /// `Copy Rack` (row 2 without `Load Drumset`) in `channel`'s open rack.
 fn copy_rack(rig: &mut Rig, channel: usize) {
     rig.click_id(rack_id(channel).with("rack menu button"));

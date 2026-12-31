@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 honeydew-topmodel = { path = "../topmodel" }
+honeydew-paged-panel = { path = "../paged-panel" }
 # The plugin framework and the editor the small effects share, drawn from a table of controls.
 nih_plug = { path = "../../vendor/nih-plug" }
 lemon-small-fx = { path = "../../vendor/lemon-studio/lemon-small-fx", features = ["embed"] }

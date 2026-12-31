@@ -1,6 +1,7 @@
 //! Rustortion (<https://github.com/OpenSauce/rustortion>, by OpenSauce, MIT), a guitar and bass amp simulator, as one
 //! of Honeydew's built-in plugins (`src/plugins/builtin.rs`): the [stages], the [engine] that runs them in a row at a
-//! [higher rate](oversample), the [cabinets](cab), the [parameters](settings) and [presets], and the [editor](panel).
+//! [higher rate](oversample), the [cabinets](cab), the [parameters](settings) and [presets], and the [editor](panel), in [pages](wide) on a phone
+//! held sideways.
 //!
 //! It differs from the original in this: the stages come in one of three orders, not any; there is no echo, reverb,
 //! tremolo, pitch shift, tuner or neural amp (NAM) model, most of which the rack has modules for; the oversampling
@@ -17,12 +18,13 @@ pub mod panel;
 pub mod presets;
 pub mod settings;
 pub mod stages;
+pub mod wide;
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use honeydew_paged_panel::PagedEditor;
 use lemon_small_fx::Shared;
-use lemon_small_fx::editor::FxEditor;
 use lemon_small_fx::params::FxParams;
 use nih_plug::prelude::*;
 
@@ -90,7 +92,12 @@ impl Plugin for Rustortion {
 
     fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         let (params, shared) = (self.params.clone(), self.shared.clone());
-        Some(Box::new(FxEditor::new(&panel::SPEC, params, shared)))
+        Some(Box::new(PagedEditor::new(
+            &panel::SPEC,
+            wide::laid_out,
+            params,
+            shared,
+        )))
     }
 
     fn initialize(

@@ -1,5 +1,5 @@
 //! TopModel, mtyas's physical modelling synth (<https://github.com/mtyas/TopModel>), as one of Honeydew's built-in
-//! plugins (`src/plugins/builtin.rs`): its [parameters](settings), its [editor](panel) and the host's notes and MIDI
+//! plugins (`src/plugins/builtin.rs`): its [parameters](settings), its [editor](panel), in [pages](wide) on a phone held sideways, and the host's notes and MIDI
 //! over the engine, [`honeydew_topmodel`].
 //!
 //! It plays the pedals itself (CC 64 sustain, half way too; 66 sostenuto; 67 soft), as lifted dampers let the strings
@@ -9,13 +9,14 @@
 pub mod panel;
 pub mod presets;
 pub mod settings;
+pub mod wide;
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use honeydew_paged_panel::PagedEditor;
 use honeydew_topmodel::{Engine, NoteSettings};
 use lemon_small_fx::Shared;
-use lemon_small_fx::editor::FxEditor;
 use lemon_small_fx::params::FxParams;
 use nih_plug::prelude::*;
 
@@ -186,7 +187,12 @@ impl Plugin for TopModel {
 
     fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         let (params, shared) = (self.params.clone(), self.shared.clone());
-        Some(Box::new(FxEditor::new(&panel::SPEC, params, shared)))
+        Some(Box::new(PagedEditor::new(
+            &panel::SPEC,
+            wide::laid_out,
+            params,
+            shared,
+        )))
     }
 
     fn initialize(

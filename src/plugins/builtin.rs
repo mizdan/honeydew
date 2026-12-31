@@ -126,6 +126,16 @@ impl Builtin {
         self.clap_id() == honeydew_topmodel_plugin::CLAP_ID
     }
 
+    /// The pages its editor has for a phone held sideways ([`honeydew_paged_panel`]); none for most.
+    pub fn pages(&self) -> &'static [&'static str] {
+        match self.clap_id() {
+            honeydew_electric_bass::CLAP_ID => &honeydew_electric_bass::wide::PAGES,
+            honeydew_rustortion::CLAP_ID => &honeydew_rustortion::wide::PAGES,
+            honeydew_topmodel_plugin::CLAP_ID => &honeydew_topmodel_plugin::wide::PAGES,
+            _ => &[],
+        }
+    }
+
     pub fn instrument(&self) -> bool {
         self.desc.is_instrument()
     }

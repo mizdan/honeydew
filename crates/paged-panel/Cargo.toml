@@ -1,0 +1,16 @@
+[package]
+name = "honeydew-paged-panel"
+description = "A built-in plugin's editor in pages that fill a phone held sideways"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+nih_plug = { path = "../../vendor/nih-plug" }
+lemon-small-fx = { path = "../../vendor/lemon-studio/lemon-small-fx", features = ["embed"] }
+os-plugkit = { path = "../../vendor/lemon-studio/os-plugkit", features = ["embed"] }
+os-ui = { path = "../../vendor/lemon-studio/os-ui" }

@@ -21,6 +21,7 @@ use eframe::egui::{
     PointerButton, Pos2, Rect, Response, Sense, TextEdit, TextureHandle, TextureOptions, Ui, Vec2,
     pos2, vec2,
 };
+use honeydew_paged_panel::Page;
 use os_plugkit::embed::{self, Answer, Button, Input, MenuView, Modal};
 use os_ui::Canvas;
 use os_ui::kit::menu::{self as kmenu, MenuLayout};
@@ -50,6 +51,8 @@ const TYPE_IN_W: f32 = 140.0;
 pub(crate) struct LemonCard {
     /// The editor shown ([`plugins::lemon_editor`]).
     editor: embed::Parent,
+    /// The page of it to show, filling the card's rect, instead of its panel ([`Builtin::pages`]).
+    pub(crate) page: Option<Page>,
     texture: Option<TextureHandle>,
     /// The frame shown, its size in pixels and when it came.
     version: u64,
@@ -121,11 +124,11 @@ pub(crate) fn show(
     let ppp = ctx.pixels_per_point();
     // The editor at the card's width in device pixels, so that it is sharp ([`plugins::lemon_editor`] opens it again
     // only when that moves by more than a little), up to the largest texture (full screen on a big screen).
-    let (w, h) = plugin.size();
+    let (w, h) = card.page.map_or_else(|| plugin.size(), |p| p.size);
     let most = ctx.input(|i| i.max_texture_side) as f32 / w.max(h).max(1) as f32;
     let scale = (content.width() * ppp / w as f32).max(0.5).min(most);
     // The handle's type is the platform's (`embed::Parent`: `usize` on macOS).
-    let Some(editor) = plugins::lemon_editor(channel_id, instance_id, scale)
+    let Some(editor) = plugins::lemon_editor(channel_id, instance_id, scale, card.page)
         .map(|id| -> embed::Parent { id as _ })
     else {
         return false;
@@ -133,6 +136,7 @@ pub(crate) fn show(
     if card.editor != editor {
         *card = LemonCard {
             editor,
+            page: card.page,
             ..LemonCard::default()
         };
     }
@@ -775,6 +779,7 @@ mod tests {
                     let sampler = named(name);
                     let width = sampler.size().0 as f32;
                     let content = match full {
+                        Some(screen) if card.page.is_some() => screen,
                         Some(screen) => fit(screen, shown_size(Some(card), sampler)),
                         None => Rect::from_min_size(Pos2::ZERO, vec2(width, 500.0)),
                     };
@@ -872,6 +877,37 @@ mod tests {
         rig.tap(at + vec2(6.0, 3.0));
         rig.frame(vec![]);
         assert_eq!(last(&plugins::idle()), Some(default));
+    }
+
+    /// A phone held sideways: an editor's page fills the room it has, another page opens in its place, and its rack
+    /// card shows the whole panel again.
+    #[test]
+    fn a_page_fills_the_room() {
+        for name in ["Electric Bass", "Rustortion", "TopModel"] {
+            fill_the_room(name);
+        }
+    }
+
+    fn fill_the_room(name: &'static str) {
+        let mut rig = Rig::new(name);
+        let panel = rig.card.size;
+        let room = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 380.0));
+        rig.full = Some(room);
+        let mut editors = vec![rig.card.editor];
+        for k in 0..named(name).pages().len() {
+            rig.card.page = Some(Page::new(k, room.width(), room.height()));
+            rig.frame(vec![]);
+            rig.frame(vec![]);
+            let (w, h) = rig.card.size;
+            assert!((w as f32 - room.width()).abs() <= 3.0, "{w} {h}");
+            assert!((h as f32 - room.height()).abs() <= 3.0, "{w} {h}");
+            assert!(!editors.contains(&rig.card.editor));
+            editors.push(rig.card.editor);
+        }
+        (rig.full, rig.card.page) = (None, None);
+        rig.frame(vec![]);
+        rig.frame(vec![]);
+        assert_eq!(rig.card.size, panel);
     }
 
     /// Issue #68: a second finger turns a knob while the first (egui's pointer) holds a key elsewhere, which then lifts
