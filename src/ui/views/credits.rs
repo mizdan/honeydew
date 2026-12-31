@@ -24,13 +24,17 @@ const PLUGIN_HOSTS: &str = "VST3, VST2 and CLAP plugin hosting: Lemon Studio by 
 /// built-in Lemon plugins (`crate::plugins::builtin`).
 fn effects() -> String {
     let mut names = vec!["Lemon Reverb", "Lemon Limiter"];
-    names.extend(crate::plugins::builtin::all().iter().map(|b| b.name));
+    let builtin = crate::plugins::builtin::all().iter();
+    names.extend(builtin.filter(|b| b.lemon()).map(|b| b.name));
     let last = names.pop().unwrap_or_default();
     format!(
         "{} and {last}: Lemon Studio by ItsAlphaNeon (GPL-3.0-or-later), https://github.com/ItsAlphaNeon/Lemon-Studio",
         names.join(", ")
     )
 }
+/// The built-in synth TopModel's credit (`crates/topmodel`).
+const TOPMODEL: &str = "TopModel: a physical modelling synth by mtyas (GPL-3.0-only), ported to Rust, \
+                        https://github.com/mtyas/TopModel";
 /// The repo's notices for the third-party code the app includes.
 const THIRD_PARTY: &str = "Third-party software notices: THIRD_PARTY_NOTICES.md";
 /// The bundled sounds' section, and its only line without a bundle.
@@ -79,6 +83,7 @@ fn lines(bundle: Option<&Bundle>, loading: &mut bool) -> Vec<String> {
         &format!("{APP_NAME}:"),
         LOGO,
         &effects(),
+        TOPMODEL,
         THIRD_PARTY,
         "",
         SOUNDS,
@@ -224,6 +229,7 @@ mod tests {
         let text = rendered(Some(INDEX), "credits-listed");
         for want in [
             LOGO,
+            TOPMODEL,
             "License MIT:",
             "MuseScore_General by S. Christian Collins",
             "Full notice in CREDITS.txt",

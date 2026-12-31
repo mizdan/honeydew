@@ -656,26 +656,27 @@ pub fn adopt_params(song: &mut Song) -> bool {
                 if !song_values(module, &hosted.ids).is_empty() || hosted.ids.is_empty() {
                     continue;
                 }
-                let saved = saved_params(module);
-                let (_, infos, values) = param_list(&hosted.plugin);
-                let Some(plugin_ref) = module.file.plugin.as_deref_mut() else {
-                    continue;
-                };
-                plugin_ref.params = infos;
-                module.params.truncate(1);
-                module.params.extend(
-                    hosted
-                        .ids
-                        .iter()
-                        .zip(&values)
-                        .map(|(id, v)| saved.get(id).copied().unwrap_or(*v)),
-                );
-                hosted.song_values = module.params.iter().skip(1).copied().collect();
-                changed = true;
+                changed |= adopt(hosted, module);
             }
         }
         changed
     })
+}
+
+/// `module` takes `hosted`'s list of params, with the values it has for them, by param id, and the plugin's for the
+/// others. Whether it hosts a plugin.
+fn adopt(hosted: &mut Hosted, module: &mut ModuleInstance) -> bool {
+    let saved = saved_params(module);
+    let (_, infos, values) = param_list(&hosted.plugin);
+    let Some(plugin_ref) = module.file.plugin.as_deref_mut() else {
+        return false;
+    };
+    plugin_ref.params = infos;
+    module.params.truncate(1);
+    let ids = hosted.ids.iter().zip(&values);
+    (module.params).extend(ids.map(|(id, v)| saved.get(id).copied().unwrap_or(*v)));
+    hosted.song_values = module.params.iter().skip(1).copied().collect();
+    true
 }
 
 /// The module's params that changed in the song since the last sync, to the plugin (app thread).
@@ -878,18 +879,20 @@ pub fn store_copy_states(channel_id: i32, modules: &mut [ModuleInstance]) {
 
 /// Honeydew change (#149, 0.5.5): plugin module `module` on the channel with id `channel_id` took a preset: its running
 /// instance loads the preset's state (its plugin's own, which its params alone may not hold), and the params it then
-/// has are what the next [`sync`] compares the module's with. Nothing for a module that is not a running plugin's.
-pub fn load_preset_state(channel_id: i32, module: &ModuleInstance) {
+/// has are what the next [`sync`] compares the module's with. A preset that lists no params (our factory's) takes them
+/// from it. Nothing for a module that is not a running plugin's.
+pub fn load_preset_state(channel_id: i32, module: &mut ModuleInstance) {
     let Some(plugin_ref) = (module.file.plugin.as_deref()).filter(|_| is_plugin(module.type_id))
     else {
         return;
     };
+    let (state, listed) = (plugin_ref.state.clone(), !plugin_ref.params.is_empty());
     with(|host| {
         let Some(hosted) = host.live.get_mut(&(channel_id, module.instance_id)) else {
             return;
         };
         if let Ok(mut p) = hosted.plugin.lock() {
-            if !plugin_ref.state.is_empty() && !p.load_state(&plugin_ref.state) {
+            if !state.is_empty() && !p.load_state(&state) {
                 eprintln!("plugins: {} did not take the preset's state", hosted.name);
             }
             for (i, &id) in hosted.ids.iter().enumerate() {
@@ -901,7 +904,10 @@ pub fn load_preset_state(channel_id: i32, module: &ModuleInstance) {
                 hosted.params.known(i, v as f32);
             }
         }
-        hosted.origin = plugin_ref.state.clone();
+        hosted.origin = state;
+        if !listed && !hosted.ids.is_empty() {
+            adopt(hosted, module);
+        }
     });
 }
 
@@ -1139,9 +1145,10 @@ pub fn instrument(
 ) -> Option<Box<dyn honeydew_audio::instrument::Instrument>> {
     let rate = rate as u32;
     let (plugin, params) = engine_instance(channel, module, rate)?;
-    // Issue #33: a plugin plays the sustain pedal itself, but the built-in ones, which have none of their own (they
-    // ignore CC #64): the engine holds their note-offs, as for its own instruments.
-    let pedal = (module.file.plugin.as_deref()).is_none_or(|p| builtin::of(p).is_none());
+    // Issue #33: a plugin plays the sustain pedal itself, but Lemon Studio's built-in ones, which have none of their own
+    // (they ignore CC #64): the engine holds their note-offs, as for its own instruments.
+    let pedal =
+        (module.file.plugin.as_deref().and_then(builtin::of)).is_none_or(|b| b.plays_pedal());
     Some(Box::new(PluginInstrument::new(
         plugin,
         params,

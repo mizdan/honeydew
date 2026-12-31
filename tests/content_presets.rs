@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use honeydew::audio_engine::SongAudioEngine;
 use honeydew::content::{PRESETS, ROOT, factory};
 use honeydew::flm::read_preset;
+use honeydew::plugins;
 use honeydew::project_files::preset_folder;
+use honeydew::song::plugin::PLUGIN_INSTRUMENT;
 use honeydew::song::{ChannelKind, Song, SynthKind};
 use honeydew::ui::main_menu::SongLibrary;
 use honeydew_audio::device::AudioRenderer;
@@ -45,11 +47,10 @@ fn presets(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// `kind`'s bank: each preset's path, its category (`""` at the module folder's root) and its name.
-fn bank(kind: SynthKind) -> Vec<(PathBuf, String, String)> {
-    let folder = Path::new(ROOT)
-        .join(PRESETS)
-        .join(preset_folder(kind.type_id()).unwrap());
+/// The bank in `folder` of the factory's presets: each preset's path, its category (`""` at the folder's root) and its
+/// name.
+fn bank(folder: &str) -> Vec<(PathBuf, String, String)> {
+    let folder = Path::new(ROOT).join(PRESETS).join(folder);
     let rows = presets(&folder).into_iter().map(|path| {
         let below = path.strip_prefix(&folder).unwrap();
         let category = below.parent().unwrap().to_string_lossy().into_owned();
@@ -69,7 +70,31 @@ fn play(kind: SynthKind, path: &Path, keys: &[u8]) -> Vec<f32> {
     song.add_channel(ChannelKind::Synth(kind));
     let preset = read_preset(&bytes, Some(kind.type_id())).unwrap();
     song.channels[1].rack.modules[0].load_preset(preset);
-    let mut engine = SongAudioEngine::new(&song, RATE as f32).unwrap();
+    sound(&song, path, keys)
+}
+
+/// [`play`] for a built-in plugin's preset, on an `Instrument` channel: the preset's state starts the plugin.
+fn play_plugin(path: &Path, keys: &[u8]) -> Vec<f32> {
+    let mut song = Song {
+        tempo_bpm: 120.0,
+        ..Song::default()
+    };
+    song.add_channel(ChannelKind::Instrument);
+    let rack = &mut song.channels[1].rack;
+    rack.modules.clear();
+    let id = rack.insert(0, PLUGIN_INSTRUMENT);
+    let module = rack.get_mut(id).unwrap();
+    module.load_preset(read_preset(&factory().read(path).unwrap(), None).unwrap());
+    // Each its own instance: the song's last one goes.
+    plugins::song_replaced();
+    plugins::sync(&song);
+    assert!(plugins::adopt_params(&mut song), "{path:?}: it runs");
+    sound(&song, path, keys)
+}
+
+/// `song`'s channel 1: `keys` held 1 s, then 0.5 s after their release.
+fn sound(song: &Song, path: &Path, keys: &[u8]) -> Vec<f32> {
+    let mut engine = SongAudioEngine::new(song, RATE as f32).unwrap();
     keys.iter()
         .for_each(|&key| engine.note_on(1, key, VELOCITY));
     let mut held = vec![0.0; RATE * 2];
@@ -127,10 +152,15 @@ fn heard(stereo: &[f32]) -> Heard {
     }
 }
 
-/// Renders `kind`'s bank, prints what each preset sounds like, and checks it; every failure is listed at the end.
 fn check_bank(kind: SynthKind, count: usize) {
-    let bank = bank(kind);
-    assert_eq!(bank.len(), count, "{kind:?}");
+    let folder = preset_folder(kind.type_id()).unwrap();
+    check(folder, count, |path, keys| play(kind, path, keys));
+}
+
+/// Renders the bank in `folder` with `play`, prints what each preset sounds like, and checks it; every failure is listed at the end.
+fn check(folder: &str, count: usize, play: impl Fn(&Path, &[u8]) -> Vec<f32>) {
+    let bank = bank(folder);
+    assert_eq!(bank.len(), count, "{folder}");
     let mut rows: Vec<(String, String, Heard)> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     let mut check = |ok: bool, why: String| {
@@ -139,13 +169,13 @@ fn check_bank(kind: SynthKind, count: usize) {
         }
     };
     for (path, category, name) in bank {
-        let h = heard(&play(kind, &path, &[C3]));
-        let triad = peak_db(&play(kind, &path, &TRIAD));
-        let major = peak_db(&play(kind, &path, &MAJOR));
-        let seventh = peak_db(&play(kind, &path, &MINOR_SEVENTH));
-        let major_seventh = peak_db(&play(kind, &path, &MAJOR_SEVENTH));
+        let h = heard(&play(&path, &[C3]));
+        let triad = peak_db(&play(&path, &TRIAD));
+        let major = peak_db(&play(&path, &MAJOR));
+        let seventh = peak_db(&play(&path, &MINOR_SEVENTH));
+        let major_seventh = peak_db(&play(&path, &MAJOR_SEVENTH));
         println!(
-            "{kind:?} | {category:5} | {name:16} | peak {:6.1} dBFS | triad {:6.1} | major {:6.1} | m7 {:6.1} | maj7 {:6.1} dBFS | {:6.0} Hz | held {:6.1} dB | tail {:6.1} dB",
+            "{folder} | {category:7} | {name:23} | peak {:6.1} dBFS | triad {:6.1} | major {:6.1} | m7 {:6.1} | maj7 {:6.1} dBFS | {:6.0} Hz | held {:6.1} dB | tail {:6.1} dB",
             h.peak_db, triad, major, seventh, major_seventh, h.hz, h.held_db, h.tail_db
         );
         check(
@@ -185,7 +215,7 @@ fn check_bank(kind: SynthKind, count: usize) {
             check(!alike, format!("{a} and {b} sound alike: {ha:?} {hb:?}"));
         }
     }
-    assert!(failed.is_empty(), "{kind:?}:\n{}", failed.join("\n"));
+    assert!(failed.is_empty(), "{folder}:\n{}", failed.join("\n"));
 }
 
 #[test]
@@ -211,4 +241,10 @@ fn every_gmsynth_preset_plays_c3_with_a_sound_of_its_own() {
 #[test]
 fn every_three_osc_preset_plays_c3_with_a_sound_of_its_own() {
     check_bank(SynthKind::ThreeXOsc, 10);
+}
+
+/// Not ours but mtyas's, trimmed to the same levels.
+#[test]
+fn every_topmodel_preset_plays_c3_with_a_sound_of_its_own() {
+    check("TopModel", 20, play_plugin);
 }

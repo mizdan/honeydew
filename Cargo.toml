@@ -60,6 +60,8 @@ tesla = { path = "vendor/lemon-studio/tesla", features = ["linked", "embed"] }
 citrus = { path = "vendor/lemon-studio/citrus", features = ["linked", "embed"] }
 lemon-drum-sampler = { path = "vendor/lemon-studio/lemon-drum-sampler", features = ["linked", "embed"] }
 lemon-slicer = { path = "vendor/lemon-studio/lemon-slicer", features = ["linked", "embed"] }
+# TopModel, a physical modelling synth, ported from C++ (`crates/topmodel`) and built in as Lemon Studio's plugins are.
+honeydew-topmodel-plugin = { path = "crates/topmodel-plugin" }
 os-plugkit = { path = "vendor/lemon-studio/os-plugkit", features = ["embed"] }
 os-ui = { path = "vendor/lemon-studio/os-ui" }
 os-theme = { path = "vendor/lemon-studio/os-theme" }
@@ -188,4 +190,8 @@ opt-level = 3
 
 # Signalsmith Stretch's C++ (clip stretching, #210) at -O0 is many times slower; dev builds and tests optimise it too.
 [profile.dev.package.signalsmith-stretch]
+opt-level = 3
+
+# TopModel's engine sums up to 512 modes a sample: its tests, which render whole seconds, take 25 s at opt-level 0.
+[profile.dev.package.honeydew-topmodel]
 opt-level = 3

@@ -49,7 +49,7 @@ fn rendered_energy(song: &Song) -> f32 {
 /// A note on each built-in synth sounds, with no NaN (the samplers play their samples in `tests/rt_alloc.rs`).
 #[test]
 fn a_built_in_lemon_trio_note_makes_sound() {
-    for name in ["Lemon Trio", "Citrus"] {
+    for name in ["Lemon Trio", "Citrus", "TopModel"] {
         let mut song = Song {
             tempo_bpm: 120.0,
             ..Song::default()
@@ -525,7 +525,8 @@ fn a_song_saved_by_0_5_5_opens_with_its_plugins_settings() {
             )
         })
         .collect();
-    assert_eq!(saved.len(), builtin::all().len());
+    let lemon = builtin::all().iter().filter(|b| b.lemon());
+    assert_eq!(saved.len(), lemon.count());
     plugins::song_replaced();
     for m in plugin_modules(&mut song) {
         m.params.truncate(1);

@@ -1180,6 +1180,53 @@ fn a_lemon_plugins_preset_saves_its_state_and_loads_it_back() {
     assert_eq!(rig.app.history.steps(), steps);
 }
 
+/// TopModel's picker lists its factory bank's folders after `My Files`: a pick and the card's ▶ load a preset into the
+/// running plugin, whose params the module and the channel's name follow.
+#[test]
+fn a_topmodel_preset_loads_into_the_running_plugin_and_the_arrows_step_on() {
+    use honeydew_topmodel_plugin::presets::PRESETS;
+    use honeydew_topmodel_plugin::settings::SETTINGS;
+    let (mut rig, _) = with_web_files(&[]);
+    let channel = &mut rig.app.song.channels[2];
+    let channel_id = channel.id;
+    let uid = crate::plugins::builtin::named("TopModel").uid;
+    let id = crate::plugins::add(&mut channel.rack, channel_id, uid, 0).unwrap();
+    rig.app.song_edited(SongEdit::Final, 0);
+    rig.open_rack(2);
+    rig.slide_rack();
+    let check = |rig: &Rig, name: &str| {
+        let module = &rig.app.song.channels[2].rack.modules[0];
+        assert_eq!(module.file.preset_name, name);
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        let mut song = rig.app.song.clone();
+        crate::plugins::store_states(&mut song);
+        let running = &song.channels[2].rack.modules[0].file.plugin;
+        let running = String::from_utf8_lossy(&running.as_ref().unwrap().state).into_owned();
+        assert_eq!(module.params.len(), 1 + SETTINGS.len());
+        for (k, (s, v)) in SETTINGS.iter().zip(preset.values().0).enumerate() {
+            let (lo, hi) = s.range;
+            let at = (v - lo) as f32 / (hi - lo) as f32;
+            let got = module.params[1 + k];
+            assert!((got - at).abs() < 1e-4, "{name} {}: {got} {at}", s.id);
+            let saved = format!(r#""{}":{{"i32":{v}}}"#, s.id);
+            assert!(running.contains(&saved), "{name} {saved}: {running}");
+        }
+    };
+    rig.click_id(preset_button(2, id));
+    // Bars, Drums, Strings below `My Files`.
+    picker_row(&mut rig, 1);
+    picker_row(&mut rig, 0);
+    rig.frame(vec![]);
+    check(&rig, "Bowed Vibraphone");
+    close_picker(&mut rig);
+    for name in ["Gamelan at Dusk", "Kalimba"] {
+        let card = rack_id(2).with(("rack card", id));
+        rig.click_id(card.with("Next preset"));
+        rig.frame(vec![]);
+        check(&rig, name);
+    }
+}
+
 /// `Copy Rack` (row 2 without `Load Drumset`) in `channel`'s open rack.
 fn copy_rack(rig: &mut Rig, channel: usize) {
     rig.click_id(rack_id(channel).with("rack menu button"));

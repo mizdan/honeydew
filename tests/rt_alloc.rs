@@ -1217,7 +1217,7 @@ fn live_keys_through_the_note_effects_do_not_allocate() {
     assert!(energy > 0.0, "the counted render was silent");
 }
 
-/// Slide notes: slide events every tick to MiniSynth, GMSynth, SuperSaw, 3x Osc and a hosted Lemon Trio (#125, its
+/// Slide notes: slide events every tick to MiniSynth, GMSynth, SuperSaw, 3x Osc and the hosted Lemon Trio and TopModel (#125, their
 /// voices tuned), with seeks, stops and loop wraps, allocate nothing.
 #[test]
 fn slide_events_do_not_allocate() {
@@ -1230,12 +1230,11 @@ fn slide_events_do_not_allocate() {
     for type_id in [2, 23, 39] {
         song.channels[1].rack.add(type_id);
     }
-    let trio = builtin::all()
-        .iter()
-        .find(|b| b.name == "Lemon Trio")
-        .unwrap();
     let id = song.channels[1].id;
-    plugins::add(&mut song.channels[1].rack, id, trio.uid, 4).unwrap();
+    for (at, name) in [(4, "Lemon Trio"), (5, "TopModel")] {
+        let synth = builtin::all().iter().find(|b| b.name == name).unwrap();
+        plugins::add(&mut song.channels[1].rack, id, synth.uid, at).unwrap();
+    }
     let clip = song.channels[1].lanes[0].add_clip(0, 8.0);
     for (beat, len_beats, key, slide) in
         [(0, 8.0, 57, false), (1, 1.0, 69, true), (3, 2.0, 64, true)]

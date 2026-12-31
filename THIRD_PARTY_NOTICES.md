@@ -388,6 +388,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   `tools/sync-lemon-plugins.sh` (`feature = "embed"`, `os_plugkit::park!`), all listed in that folder's `README.md` (the
   editors drawn into Honeydew's window on every platform, the browser build without threads or C++).
 
+## TopModel (physical modelling engine)
+
+- Source: TopModel by mtyas (<https://github.com/mtyas/TopModel>), `Source/DSP`, commit 805bfd5.
+- Copyright (C) 2026 Matthew Tyas (mtyas).
+- License: GPL-3.0-only (upstream says "GPL 3.0", with no "or later"); the text is in [`LICENSE`](LICENSE).
+- Modified: ported from C++ to Rust in `crates/topmodel`, with the modes computed in SIMD lanes, and built in as a synth by
+  `crates/topmodel-plugin`, which carries its parameters over, and twenty of its presets
+  (`Source/Presets/NewPresets.cpp`, in `src/presets.rs`) with their levels changed. MPE, the audio input,
+  the recorded bodies, the chorus and the reverb are left out; `src/lib.rs` lists the other differences.
+
 ## nih-plug (the built-in plugins' framework)
 
 - Source: <https://github.com/robbert-vdh/nih-plug>, commit `de421011f41a6d10fc8c7a6084e4f4dee0143683`, the core crate

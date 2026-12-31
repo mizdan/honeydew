@@ -132,22 +132,31 @@ impl Row {
 }
 
 /// The Modules sections: [`SECTIONS`], then Lemon Studio's built-in plugins ([`crate::plugins::builtin`]), on every
-/// platform, in their own, LEMON STUDIO (#86): the instruments, then the effects, each by name.
+/// platform, in their own, LEMON STUDIO (#86): the instruments, then the effects, each by name. A built-in synth of
+/// another maker (TopModel) is among the synths.
 fn sections() -> Vec<(Option<&'static str>, Vec<Entry>)> {
-    let mut lemon: Vec<_> = (crate::plugins::builtin::all().iter())
-        .map(|plugin| PluginEntry {
-            uid: plugin.uid,
-            name: plugin.name,
-            instrument: plugin.instrument(),
-        })
-        .collect();
+    let entry = |plugin: &crate::plugins::builtin::Builtin| PluginEntry {
+        uid: plugin.uid,
+        name: plugin.name,
+        instrument: plugin.instrument(),
+    };
+    let (lemon, others): (Vec<_>, Vec<_>) =
+        (crate::plugins::builtin::all().iter()).partition(|plugin| plugin.lemon());
+    let mut lemon: Vec<_> = lemon.into_iter().map(entry).collect();
     lemon.sort_by(|a, b| (b.instrument.cmp(&a.instrument)).then_with(|| natural(a.name, b.name)));
     let lemon = (
         Some("LEMON STUDIO"),
         lemon.into_iter().map(Entry::Plugin).collect(),
     );
     (SECTIONS.iter())
-        .map(|&(header, entries)| (header, entries.to_vec()))
+        .map(|&(header, entries)| {
+            let mut entries = entries.to_vec();
+            if header == Some("SYNTH") {
+                entries.extend(others.iter().map(|&plugin| Entry::Plugin(entry(plugin))));
+                entries.sort_by(|a, b| natural(a.name(), b.name()));
+            }
+            (header, entries)
+        })
         .chain([lemon])
         .collect()
 }

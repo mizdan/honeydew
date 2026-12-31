@@ -102,6 +102,8 @@ Plugin settings are saved with the project, and their controls can be automated.
 
 Also under SYNTH: Citrus, a six-operator FM synth; Lemon Drum Sampler, with 32 pads (bank A on the General MIDI drum keys, pad 1 on C#3; bank B from C5 up); and Lemon Slicer, which cuts a loop into slices that play from C5 up, listed just below Honeydew's own Slicer. On Android and the web their Load buttons open Honeydew's sample picker. Put them on an Instrument channel and play the pads or slices from the piano roll.
 
+**TopModel**, under SYNTH, is a physical modelling synth by [mtyas](https://github.com/mtyas/TopModel), ported to Rust: a hammer, pick, bow or scatter of grains drives a string, tine, bar, drum skin, plate, reed or steel pan, heard through a pickup, a body and a preamp. It plays the sustain pedal (half-pedalling too), pitch bend, the mod wheel (vibrato) and slide notes. Twenty of its maker's presets, in Strings, Bars and Drums, come with it: tap the preset name on its card, or step through a folder with ◀ and ▶. Its `Voices` knob is 8 at first; each voice costs CPU, so lower it on a slow phone.
+
 **Where Honeydew looks:**
 
 - **Linux:** `~/.vst3`, `~/.vst` and `~/.clap`, the same folders under `/usr/lib` and `/usr/local/lib`, and `VST_PATH` / `CLAP_PATH`.
@@ -255,6 +257,7 @@ Honeydew is an independent project, not affiliated with or endorsed by Image-Lin
 
 - **Code:** [GPL-3.0-or-later](LICENSE). Copyright (c) 2026 The Honeydew contributors.
 - **Plugin hosting, FLP support, Lemon Reverb, Lemon Limiter, Lemon Trio, Lemon Sampler, Lemon Parametric EQ, Citrus, Lemon Drum Sampler and Lemon Slicer:** from Lemon Studio by ItsAlphaNeon; see [Code from Lemon Studio](#code-from-lemon-studio) below.
+- **TopModel:** by mtyas, GPL-3.0-only (<https://github.com/mtyas/TopModel>), ported to Rust.
 - **Lemon Studio's small effects, Lemon Delay, Lemon Vocoder, Press and Pulp Filter:** from Lemon Studio by ItsAlphaNeon too.
 - **Font:** Open Sans SemiCondensed SemiBold, SIL Open Font License 1.1 ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)).
 - **Icon:** a derivative of "Melon" by afitrose, licensed as Free for commercial use WITH ATTRIBUTION.

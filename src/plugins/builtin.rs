@@ -5,7 +5,8 @@
 //! installed. Their editors draw into the rack cards (`embed`, `crate::ui::rack::lemon_card`).
 //!
 //! Adding one is its crate in [`lemon_plugins!`]'s list and its dependency line in Cargo.toml
-//! (features `linked` and `embed`). Everything else is read from the plugin, once: at the first use its name, CLAP id
+//! (features `linked` and `embed`). TopModel (`crates/topmodel-plugin`) is Honeydew's port of another maker's synth, not
+//! Lemon Studio's ([`Builtin::lemon`]), but is built in the same way. Everything else is read from the plugin, once: at the first use its name, CLAP id
 //! and kind from its CLAP descriptor (no instance), which the picker lists in its LEMON STUDIO section
 //! (`crate::ui::modules_browser`); its editor size from CLAP's `gui.get_size` only when a card of it first shows
 //! ([`Builtin::size`]). Only its VST3 copy's class id is not there ([`VST3_CLASSES`]).
@@ -53,6 +54,7 @@ const ENTRIES: &[*const c_void] = &lemon_plugins![
     lemon_vocoder,
     press,
     pulp_filter,
+    honeydew_topmodel_plugin,
 ];
 
 /// Each one's VST3 copy's class id, by CLAP id: upstream's `Vst3Plugin::VST3_CLASS_ID` (`plugins/*/src/lib.rs`), which
@@ -109,6 +111,16 @@ impl Builtin {
     /// Its CLAP plugin id.
     pub fn clap_id(&self) -> &'static str {
         &self.uid[CLAP.len()..]
+    }
+
+    /// Whether it is Lemon Studio's.
+    pub fn lemon(&self) -> bool {
+        self.clap_id().starts_with("org.openstudio.")
+    }
+
+    /// Whether it plays the sustain pedal itself. Lemon Studio's ignore CC #64: the engine holds their note-offs.
+    pub fn plays_pedal(&self) -> bool {
+        !self.lemon()
     }
 
     pub fn instrument(&self) -> bool {
@@ -294,7 +306,20 @@ mod tests {
         );
         // 0.4.9's effects: Lemon Small FX's ten, one plugin each, Lemon Delay, Lemon Vocoder, Press and Pulp Filter, each
         // with its VST3 copy's class id and its editor's size; only Lemon Vocoder has a sidechain input.
-        let added: Vec<_> = (got[9..].iter())
+        let last = got.len() - 1;
+        assert_eq!(
+            got[last],
+            (
+                "TopModel",
+                "clap:dev.daijro.honeydew.topmodel",
+                None,
+                (
+                    honeydew_topmodel_plugin::panel::W,
+                    honeydew_topmodel_plugin::panel::H
+                )
+            )
+        );
+        let added: Vec<_> = (got[9..last].iter())
             .map(|&(name, uid, class, _)| {
                 (
                     name,

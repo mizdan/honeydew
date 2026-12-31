@@ -3,7 +3,7 @@ use super::*;
 /// The Modules browser's list: `Paste`, `Rack Preset`, `Instrument`, then the sections. The NOTE EFFECT section's five entries are
 /// all the note effects of the registry. Lemon Reverb and Lemon Limiter are Honeydew's own (`honeydew_audio::lemon`), as is
 /// the Dynamic EQ, the De-esser, Denoise and Half Time. The built-in plugins (`crate::plugins::builtin`) are LEMON STUDIO,
-/// last (#86): the instruments, then the effects, each by name.
+/// last (#86): the instruments, then the effects, each by name; TopModel, another maker's, is under SYNTH.
 const SPEC: &[(&str, &[&str])] = &[
     ("", &["Paste", "Rack Preset", "Instrument"]),
     (
@@ -16,6 +16,7 @@ const SPEC: &[(&str, &[&str])] = &[
             "Slicer",
             "SoundFont Player",
             "SuperSaw",
+            "TopModel",
             "Transistor Bass",
         ],
     ),
@@ -229,12 +230,13 @@ fn where_no_instrument_goes_the_list_leaves_out_instrument_the_synths_and_the_no
         let all = names(&super::rows("", sort, Takes::Instruments));
         let some = names(&super::rows("", sort, Takes::Effects));
         let synths = SYNTH_IDS.map(|(name, _)| name);
-        let lemon = [
+        let built_in = [
             "Lemon Trio",
             "Lemon Sampler",
             "Citrus",
             "Lemon Drum Sampler",
             "Lemon Slicer",
+            "TopModel",
         ];
         let notes = [
             "NOTE EFFECT",
@@ -248,7 +250,7 @@ fn where_no_instrument_goes_the_list_leaves_out_instrument_the_synths_and_the_no
             *n == "Instrument"
                 || *n == "SYNTH"
                 || synths.contains(n)
-                || lemon.contains(n)
+                || built_in.contains(n)
                 || notes.contains(n)
         };
         let kept: Vec<_> = all.iter().filter(|n| !gone(n)).copied().collect();
@@ -917,6 +919,7 @@ fn top_level_lists_the_actions_then_the_instruments_then_the_effects_each_by_typ
             "Lemon Sampler",
             "Lemon Slicer",
             "Lemon Trio",
+            "TopModel",
             // Effects: 3 … 46, then the note effects 47 … 51.
             "Equalizer",
             "MultiFX",

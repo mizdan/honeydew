@@ -1,0 +1,11 @@
+[package]
+name = "honeydew-topmodel"
+description = "TopModel's physical modelling engine, ported to Rust"
+version = "0.1.0"
+edition = "2024"
+# TopModel (https://github.com/mtyas/TopModel) is GPL 3.0; its notice is in THIRD_PARTY_NOTICES.md.
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+doctest = false
